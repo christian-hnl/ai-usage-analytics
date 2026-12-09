@@ -5,6 +5,7 @@ import { promises as fs, watch } from 'node:fs';
 import path from 'node:path';
 import { buildApiSnapshot, buildSnapshot, emptyApiSnapshot, firstTimestamp } from '../src/core/aggregate';
 import { formatMoney } from '../src/core/format';
+import { entryId, eventId, mergeUnique } from '../src/core/ids';
 import { updateFx, type FxTable } from '../src/core/fx';
 import { moneyState } from '../src/core/money';
 import { resolveRange } from '../src/core/range';
@@ -218,8 +219,9 @@ function updateTray() {
 
 function rebuildLocal() {
   const remote = settings.showRemote && sync.remoteEntries.length > 0;
-  const entries = byAccount(remote ? [...store.entries, ...sync.remoteEntries].sort((a, b) => a.ts - b.ts) : store.entries);
-  const events = byAccount(remote ? [...store.events, ...sync.remoteEvents].sort((a, b) => a.ts - b.ts) : store.events);
+  // Gleiche Einträge auf mehreren Geräten (z. B. geteilter Claude-Ordner) zählen nur einmal
+  const entries = byAccount(remote ? mergeUnique(store.entries, sync.remoteEntries, entryId).sort((a, b) => a.ts - b.ts) : store.entries);
+  const events = byAccount(remote ? mergeUnique(store.events, sync.remoteEvents, eventId).sort((a, b) => a.ts - b.ts) : store.events);
   const sources = remote ? [...store.activeRoots, `${sync.state().url} (andere Geräte)`] : store.activeRoots;
   local = buildSnapshot(entries, events, settings.range, Date.now(), sources, money().opts);
 }

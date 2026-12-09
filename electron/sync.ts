@@ -1,12 +1,11 @@
 import { app } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { entryId, eventId, pending } from '../src/core/ids';
 import { entryFromRow, eventFromRow, type EntryRow, type EventRow } from '../src/core/rows';
 import type { SubscriptionLimits, SyncState, UsageEntry, UsageEvent } from '../src/core/types';
 
 const CHUNK = 4000;
-/** Überlappung beim Hochladen: spät geschriebene Einträge gehen nicht verloren, doppelte verwirft der Server. */
-const OVERLAP = 30 * 60_000;
 
 interface Persisted {
   url: string | null;
@@ -15,6 +14,8 @@ interface Persisted {
 }
 
 const file = () => path.join(app.getPath('userData'), 'sync.json');
+/** IDs, die der Server bestätigt hat. So geht nichts verloren (auch alte oder nachträglich gefundene Logs) und nichts wird doppelt geschickt. */
+const pushedFile = () => path.join(app.getPath('userData'), 'sync-pushed.json');
 
 /** Hält die Desktop-App mit dem eigenen Server abgleichen: eigene Daten hoch, Daten der anderen Geräte runter. */
 export class SyncClient {
@@ -22,6 +23,7 @@ export class SyncClient {
   private token: string | null = null;
   private pullCursor = '0:0';
   private busy = false;
+  private pushed = new Set<string>();
   remoteEntries: UsageEntry[] = [];
   remoteEvents: UsageEvent[] = [];
   remoteLimits: SubscriptionLimits[] = [];
@@ -35,7 +37,18 @@ export class SyncClient {
     } catch {
       /* noch nicht eingerichtet */
     }
+    try {
+      this.pushed = new Set(JSON.parse(await fs.readFile(pushedFile(), 'utf8')) as string[]);
+    } catch {
+      this.pushed = new Set();
+    }
     this.token = token;
+  }
+
+  private async savePushed() {
+    await fs.mkdir(path.dirname(pushedFile()), { recursive: true });
+    await fs.writeFile(`${pushedFile()}.tmp`, JSON.stringify([...this.pushed]));
+    await fs.rename(`${pushedFile()}.tmp`, pushedFile());
   }
 
   private async save() {
@@ -84,7 +97,9 @@ export class SyncClient {
     this.remoteEntries = [];
     this.remoteEvents = [];
     this.error = null;
+    this.pushed = new Set();
     await this.save();
+    await this.savePushed();
     return res.device;
   }
 
@@ -96,7 +111,9 @@ export class SyncClient {
     this.remoteLimits = [];
     this.lastSync = null;
     this.error = null;
+    this.pushed = new Set();
     await this.save();
+    await this.savePushed();
   }
 
   /** Ein Abgleich. Gibt true zurück, wenn neue Daten anderer Geräte dazugekommen sind. */
@@ -104,18 +121,17 @@ export class SyncClient {
     if (!this.configured || this.busy) return false;
     this.busy = true;
     try {
-      const since = this.p.pushedUntil - OVERLAP;
-      const newE = entries.filter((e) => e.ts > since);
-      const newV = events.filter((e) => e.ts > since);
+      // Alles hochladen, was der Server noch nicht bestätigt hat. Bricht die Verbindung ab, bleibt der Rest offen
+      // und geht beim nächsten Abgleich mit. Doppelt Geschicktes verwirft der Server (gleiche ID).
+      const newE = pending(entries, this.pushed, entryId);
+      const newV = pending(events, this.pushed, (v) => `v:${eventId(v)}`);
       for (let i = 0; i < Math.max(newE.length, newV.length); i += CHUNK) {
-        await this.req('POST', '/api/sync/push', { entries: newE.slice(i, i + CHUNK), events: newV.slice(i, i + CHUNK) });
-      }
-      let maxTs = this.p.pushedUntil;
-      for (const e of newE) if (e.ts > maxTs) maxTs = e.ts;
-      for (const e of newV) if (e.ts > maxTs) maxTs = e.ts;
-      if (maxTs !== this.p.pushedUntil) {
-        this.p.pushedUntil = maxTs;
-        await this.save();
+        const e = newE.slice(i, i + CHUNK);
+        const v = newV.slice(i, i + CHUNK);
+        await this.req('POST', '/api/sync/push', { entries: e.map((x) => x.item), events: v.map((x) => x.item) });
+        for (const x of e) this.pushed.add(x.id);
+        for (const x of v) this.pushed.add(x.id);
+        await this.savePushed();
       }
       const pulled = await this.req<{ cursor: string; entries: EntryRow[]; events: EventRow[]; limits?: SubscriptionLimits[]; fx?: Record<string, number> | null }>('GET', `/api/sync/pull?after=${encodeURIComponent(this.pullCursor)}`);
       for (const r of pulled.entries) this.remoteEntries.push(entryFromRow(r));
