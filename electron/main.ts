@@ -12,6 +12,7 @@ import { resolveRange } from '../src/core/range';
 import type { PromptReview, ReviewState } from '../src/core/review-types';
 import { DEFAULT_ACCOUNT, type Account, type ApiSnapshot, type AppState, type RangeSel, type Settings, type Snapshot, type SubscriptionLimits, type UsageEntry, type UsageEvent } from '../src/core/types';
 import { fetchApiUsage, testAdminKey } from './api';
+import { check as checkUpdate, initUpdates, installNow, updateState } from './updates';
 import { accountRoots, LogStore } from './logs';
 import { connect as connectStatusline, disconnect as disconnectStatusline, initStatusline, isConnected, readLimits, statuslineDir } from './statusline';
 import { estimate, runReview, sample, testApiKey } from './review';
@@ -206,7 +207,7 @@ function state(): AppState {
     limits: settings.accountFilter ? allLimits.filter((l) => l.account === settings.accountFilter) : allLimits,
     accountNames: accountNames(),
     accountKeys: settings.accounts.map((a) => ({ id: a.id, name: a.name, keyConfigured: adminKeys.has(a.id), statusline: statuslineOn.get(a.id) ?? false })),
-    money: m.money, moneyNow: m.moneyNow, fxInfo: m.fxInfo, local, sync: sync.state(), api, review: reviewState(), settings, platform: process.platform, version: app.getVersion() };
+    money: m.money, moneyNow: m.moneyNow, fxInfo: m.fxInfo, local, sync: sync.state(), api, review: reviewState(), update: updateState(), settings, platform: process.platform, version: app.getVersion() };
 }
 
 function broadcast() {
@@ -493,6 +494,8 @@ function registerIpc() {
   });
   ipcMain.handle('window:hidePopover', () => popover?.hide());
   ipcMain.handle('app:quit', () => app.quit());
+  ipcMain.handle('update:check', () => checkUpdate().then(state));
+  ipcMain.handle('update:install', () => installNow());
   ipcMain.handle('shell:open', (_e, url: string) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
   });
@@ -554,6 +557,7 @@ app.whenReady().then(async () => {
   registerIpc();
   createTray();
   createPopover();
+  initUpdates(broadcast);
   await refreshLocal();
   void refreshApi();
   void refreshFx();

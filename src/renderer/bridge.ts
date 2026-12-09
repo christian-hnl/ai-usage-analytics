@@ -1,6 +1,7 @@
 import { buildApiSnapshot, buildSnapshot } from '../core/aggregate';
 import { demoData } from '../core/demo';
 import { moneyState } from '../core/money';
+import { EMPTY_UPDATE } from '../core/update';
 import type { PromptReview, ReviewState } from '../core/review-types';
 import { DEFAULT_SETTINGS, type AppState, type Settings, type SubscriptionLimits } from '../core/types';
 import type { TrackerApi } from '../../electron/preload';
@@ -86,6 +87,9 @@ function demoBridge(): TrackerApi {
       ? { configured: true, fetchedAt: now - 600_000, error: null, loading: false, ...buildApiSnapshot(data.entries.map((e) => ({ ...e, cost: e.cost * 1.7 })), settings.range, now, mon.opts) }
       : { configured: false, fetchedAt: null, error: null, loading: false, ...buildApiSnapshot([], settings.range, now) },
     review,
+    update: location.search.includes('update')
+      ? { ...EMPTY_UPDATE, available: '0.6.0', url: 'https://github.com/christian-hnl/ai-usage-analytics/releases/latest', checkedAt: now, ready: location.search.includes('win'), automatic: location.search.includes('win') }
+      : { ...EMPTY_UPDATE, checkedAt: now },
     settings,
     platform: navigator.platform.toLowerCase().includes('win') ? 'win32' : 'darwin',
     version: 'Vorschau',
@@ -111,6 +115,8 @@ function demoBridge(): TrackerApi {
     },
     hidePopover: async () => undefined,
     quit: async () => undefined,
+    checkUpdate: async () => make(),
+    installUpdate: async () => undefined,
     openExternal: async (url) => void window.open(url, '_blank'),
     onState: (cb) => {
       listeners.add(cb);

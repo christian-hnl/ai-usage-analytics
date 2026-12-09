@@ -311,6 +311,7 @@ export interface AppState {
   sync: SyncState;
   api: ApiSnapshot;
   review: import('./review-types').ReviewState;
+  update: import('./update').UpdateState;
   settings: Settings;
   platform: string;
   version: string;

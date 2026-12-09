@@ -23,6 +23,8 @@ Die Oberfläche ist auf Deutsch.
 2. macOS: die App in den Programme-Ordner ziehen. Beim ersten Start blockiert macOS sie, weil sie nicht von Apple notarisiert ist: **Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen** (oder im Terminal `xattr -cr "/Applications/AI Usage Analytics.app"`).
 3. Windows: SmartScreen meldet „Unbekannter Herausgeber“: **Weitere Informationen → Trotzdem ausführen**.
 
+**Updates:** Die App prüft alle 6 Stunden, ob es auf GitHub eine neue Version gibt (Einstellungen → App → Jetzt prüfen). Unter Windows lädt sie das Update im Hintergrund und installiert es nach „Neu starten“ oder beim nächsten Beenden. Unter macOS zeigt sie einen Hinweis mit Download-Link, denn automatische Updates erlaubt macOS nur für Apps mit Apple-Entwickler-Signatur. Automatische Updates gibt es ab Version 0.6.0, ältere Versionen einmal von Hand aktualisieren.
+
 Die App braucht kein Konto: Sie liest die lokalen Claude-Code-Logs. API-Key, Abo-Limits und Sync sind optional und werden in den Einstellungen eingerichtet. Selbst bauen geht auch, siehe [Installer bauen](#installer-bauen).
 
 ## Konten, Abo-Limits und Kurse
@@ -135,6 +137,7 @@ Die lokale Auswertung läuft vollständig auf deinem Rechner. Die App baut nur i
 2. **Admin-Key eingetragen:** Nutzungs- und Kostendaten deiner Organisation werden von `api.anthropic.com` abgerufen.
 3. **KI-Review:** Nur wenn du einen API-Key einträgst **und** auf „Review starten“ klickst, geht eine Stichprobe deiner Prompts an `api.anthropic.com`. Vorher siehst du Anzahl, Kosten und auf Wunsch genau den Text. API-Schlüssel, Tokens, Passwörter und E-Mail-Adressen werden vorher geschwärzt. Gespeichert wird nur das Ergebnis.
 4. **Sync:** Nur wenn du einen eigenen Server einträgst, gehen Nutzungsdaten (ohne Prompt-Texte) dorthin.
+5. **Updates:** Alle 6 Stunden fragt die App bei `api.github.com` bzw. `github.com` nach der neuesten Version (ohne Daten von dir) und lädt unter Windows das Update von dort.
 
 Alle Keys werden über den System-Schlüsselbund verschlüsselt (Keychain bzw. DPAPI). Es gibt keine Telemetrie.
 

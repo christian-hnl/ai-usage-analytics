@@ -1,7 +1,7 @@
 {
   "name": "ai-usage-analytics",
   "productName": "AI Usage Analytics",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Menüleisten-App für macOS und Windows, die Claude-Code-Nutzung, Kosten und Effizienz lokal auswertet.",
   "main": "dist-electron/main.cjs",
   "author": "AI Usage Analytics contributors",
@@ -75,7 +75,8 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "runAfterFinish": true
+      "runAfterFinish": true,
+      "artifactName": "${name}-Setup-${version}.${ext}"
     },
     "dmg": {
       "title": "AI Usage Analytics",
@@ -94,9 +95,17 @@
       "window": {
         "width": 540,
         "height": 380
-      }
+      },
+      "artifactName": "${name}-${version}-${arch}.${ext}"
     },
-    "asar": true
+    "asar": true,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "christian-hnl",
+        "repo": "ai-usage-analytics"
+      }
+    ]
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
@@ -109,6 +118,7 @@
     "cross-env": "^10.1.0",
     "electron": "^45.6.2",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "esbuild": "^0.28.2",
     "hono": "^5.0.0",
     "react": "^19.3.1",

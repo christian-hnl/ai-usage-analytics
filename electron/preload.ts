@@ -14,6 +14,8 @@ const api = {
   openDashboard: (view?: string) => ipcRenderer.invoke('window:dashboard', view),
   hidePopover: () => ipcRenderer.invoke('window:hidePopover'),
   quit: () => ipcRenderer.invoke('app:quit'),
+  checkUpdate: (): Promise<AppState> => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
   openExternal: (url: string) => ipcRenderer.invoke('shell:open', url),
   onState: (cb: (s: AppState) => void) => {
     const h = (_: unknown, s: AppState) => cb(s);

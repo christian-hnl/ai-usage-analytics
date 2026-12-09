@@ -8,6 +8,7 @@ import { AnalysisPage } from './Analysis';
 import { ApiPage, OverviewPage, ProjectsPage, SessionsPage } from './Pages';
 import { StatsPage } from './Stats';
 import { SettingsPage } from './Settings';
+import { UpdateBanner } from '../components/Update';
 
 const NAV: { id: string; label: string; icon: ReactNode }[] = [
   { id: 'overview', label: 'Übersicht', icon: <Home /> },
@@ -54,6 +55,7 @@ export function Dashboard({ state }: { state: AppState }) {
                   : 'Nur auf diesem Rechner'}
               </div>
               <div style={{ marginTop: 4 }}>{isDemo ? 'Vorschau mit Demo-Daten' : `Version ${state.version}`}</div>
+              {state.update.available && <div style={{ marginTop: 10 }}><UpdateBanner update={state.update} compact /></div>}
             </>
           )}
         </div>

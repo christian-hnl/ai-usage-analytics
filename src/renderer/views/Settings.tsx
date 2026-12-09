@@ -3,6 +3,7 @@ import type { AppState } from '../../core/types';
 import { DEFAULT_SYNC_URL } from '../../core/types';
 import { relativeTime } from '../../core/format';
 import { bridge, isWeb } from '../bridge';
+import { updateText } from '../components/Update';
 import { DevicesCard } from './Devices';
 
 function Row({ title, desc, children }: { title: string; desc?: ReactNode; children: ReactNode }) {
@@ -96,6 +97,13 @@ export function SettingsPage({ state }: { state: AppState }) {
         )}
         <Row title="Beim Anmelden starten" desc={isMac ? 'Startet die App unsichtbar in der Menüleiste.' : 'Startet die App im Infobereich der Taskleiste.'}>
           <Toggle label="Beim Anmelden starten" checked={s.launchAtLogin} onChange={(v) => void set({ launchAtLogin: v })} />
+        </Row>
+        <Row title={`Updates · Version ${state.version}`} desc={updateText(state.update, state.platform)}>
+          {state.update.ready
+            ? <button className="btn primary small" onClick={() => void bridge.installUpdate()}>Neu starten</button>
+            : state.update.available && state.update.url && !state.update.automatic
+              ? <button className="btn primary small" onClick={() => void bridge.openExternal(state.update.url!)}>Herunterladen</button>
+              : <button className="btn small" onClick={() => void bridge.checkUpdate()}>Jetzt prüfen</button>}
         </Row>
       </div></div>
 
