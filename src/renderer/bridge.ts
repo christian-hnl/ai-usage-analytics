@@ -78,8 +78,18 @@ function demoBridge(): TrackerApi {
     const f = settings.accountFilter;
     // Ein Teil der Demo-Nutzung stammt aus anderen Werkzeugen
     const other = (e: UsageEntry, account: string, model: string) => ({ ...e, account, model, cost: costFor(model, { input: e.input, output: e.output, cacheRead: e.cacheRead, cacheWrite5m: 0, cacheWrite1h: 0 }) });
-    const tagged = data.entries.map((e, i) =>
-      i % 5 === 1 ? other(e, 'Codex', 'gpt-6.2-sol') : i % 9 === 2 ? other(e, 'Gemini CLI', 'gemini-3.5-flash') : i % 13 === 3 ? other(e, 'Cursor', 'gpt-6.1-terra') : { ...e, account: i % 3 === 0 ? 'Arbeit' : 'Privat' });
+    // Ganze Sessions einem Werkzeug bzw. Konto zuordnen
+    const accountOf = (sid: string) => {
+      let h = 0;
+      for (const ch of sid) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      return h % 6 === 1 ? 'Codex' : h % 11 === 2 ? 'Gemini CLI' : h % 13 === 3 ? 'Cursor' : h % 3 === 0 ? 'Arbeit' : 'Privat';
+    };
+    const MODEL: Record<string, string> = { Codex: 'gpt-6.2-sol', 'Gemini CLI': 'gemini-3.5-flash', Cursor: 'gpt-6.1-terra' };
+    const tagged = data.entries.map((e) => {
+      const acc = accountOf(e.sessionId);
+      return MODEL[acc] ? other(e, acc, MODEL[acc]!) : { ...e, account: acc };
+    });
+    const taggedEvents = data.events.map((v) => ({ ...v, account: accountOf(v.sessionId) })).filter((v) => v.account !== 'Cursor');
     const pick = <T extends { account?: string }>(l: T[]) => (f ? l.filter((e) => e.account === f) : l);
     return {
     limits: f ? allLimits.filter((l) => l.account === f) : allLimits,
@@ -88,7 +98,7 @@ function demoBridge(): TrackerApi {
     money: mon.money,
     moneyNow: mon.moneyNow,
     fxInfo: mon.fxInfo,
-    local: buildSnapshot(pick(tagged), data.events, settings.range, now, ['~/.claude/projects (Demo-Daten)'], mon.opts),
+    local: buildSnapshot(pick(tagged), pick(taggedEvents), settings.range, now, ['~/.claude/projects (Demo-Daten)'], mon.opts),
     sync: { configured: false, url: null, device: null, lastSync: null, error: null, remoteEntries: 0 },
     api: withApi
       ? { configured: true, fetchedAt: now - 600_000, error: null, loading: false, ...buildApiSnapshot(data.entries.map((e) => ({ ...e, cost: e.cost * 1.7 })), settings.range, now, mon.opts) }

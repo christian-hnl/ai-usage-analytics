@@ -3,16 +3,18 @@ import type { AppState } from '../../core/types';
 import { bridge, isDemo, isWeb } from '../bridge';
 import { relativeTime } from '../../core/format';
 import { webAuth } from '../web';
-import { Chart, Cloud, Folder, Gear, Home, List, Logo, Spark } from '../components/Icons';
+import { Chart, Cloud, Folder, Gear, Home, List, Logo, Spark, Sparkle } from '../components/Icons';
 import { AnalysisPage } from './Analysis';
 import { ApiPage, OverviewPage, ProjectsPage, SessionsPage } from './Pages';
 import { StatsPage } from './Stats';
+import { RecapPage } from './Recap';
 import { SettingsPage } from './Settings';
 import { UpdateBanner } from '../components/Update';
 
 const NAV: { id: string; label: string; icon: ReactNode }[] = [
   { id: 'overview', label: 'Übersicht', icon: <Home /> },
   { id: 'stats', label: 'Statistik', icon: <Chart /> },
+  { id: 'recap', label: 'Rückblick', icon: <Sparkle /> },
   { id: 'analysis', label: 'Analyse', icon: <Spark /> },
   { id: 'projects', label: 'Projekte', icon: <Folder /> },
   { id: 'sessions', label: 'Sessions', icon: <List /> },
@@ -63,6 +65,7 @@ export function Dashboard({ state }: { state: AppState }) {
       <main className="main" key={page}>
         {page === 'overview' && <OverviewPage state={state} go={setPage} />}
         {page === 'stats' && <StatsPage state={state} />}
+        {page === 'recap' && <RecapPage state={state} />}
         {page === 'analysis' && <AnalysisPage state={state} go={setPage} />}
         {page === 'projects' && <ProjectsPage state={state} />}
         {page === 'sessions' && <SessionsPage state={state} />}

@@ -4,7 +4,8 @@ import path from 'node:path';
 import { parseCodex } from '../src/core/codex';
 import { geminiProject, parseGemini } from '../src/core/gemini';
 import { entryId } from '../src/core/ids';
-import type { UsageEntry } from '../src/core/types';
+import type { UsageEntry, UsageEvent } from '../src/core/types';
+import { eventId } from '../src/core/ids';
 
 export type LocalTool = 'codex' | 'gemini';
 
@@ -22,6 +23,7 @@ interface FileState {
   size: number;
   mtimeMs: number;
   entries: UsageEntry[];
+  events: UsageEvent[];
 }
 
 /**
@@ -32,6 +34,7 @@ interface FileState {
 export class ToolStore {
   private files = new Map<string, FileState>();
   entries: UsageEntry[] = [];
+  events: UsageEvent[] = [];
   found: Record<LocalTool, number> = { codex: 0, gemini: 0 };
 
   async scan(enabled: Record<LocalTool, boolean>): Promise<void> {
@@ -58,10 +61,10 @@ export class ToolStore {
             continue;
           }
           const name = path.basename(file).replace(/\.jsonl?$/, '');
-          const entries = tool === 'codex'
+          const r = tool === 'codex'
             ? parseCodex(text, name)
             : parseGemini(text, geminiProject(path.basename(path.dirname(path.dirname(file)))), name);
-          st = { size: stat.size, mtimeMs: stat.mtimeMs, entries };
+          st = { size: stat.size, mtimeMs: stat.mtimeMs, entries: r.entries, events: r.events };
           this.files.set(file, st);
         }
         for (const e of st.entries) sessions[tool].add(e.sessionId);
@@ -83,6 +86,17 @@ export class ToolStore {
       }
     }
     this.entries = all.sort((a, b) => a.ts - b.ts);
+    const seenEv = new Set<string>();
+    const ev: UsageEvent[] = [];
+    for (const st of this.files.values()) {
+      for (const e of st.events) {
+        const id = eventId(e);
+        if (seenEv.has(id)) continue;
+        seenEv.add(id);
+        ev.push(e);
+      }
+    }
+    this.events = ev.sort((a, b) => a.ts - b.ts);
   }
 }
 

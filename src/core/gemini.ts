@@ -1,5 +1,5 @@
 import { costFor } from './pricing';
-import type { UsageEntry } from './types';
+import type { UsageEntry, UsageEvent } from './types';
 
 /** Kontoname, unter dem Gemini-CLI-Einträge erscheinen (auch im Filter). */
 export const GEMINI_ACCOUNT = 'Gemini CLI';
@@ -18,6 +18,15 @@ interface Message {
   type?: string;
   model?: string;
   tokens?: Tokens | null;
+  content?: unknown;
+  toolCalls?: { name?: string }[];
+}
+
+/** Länge eines Inhalts (Text oder Teile), ohne ihn zu speichern. */
+function contentLength(c: unknown): number {
+  if (typeof c === 'string') return c.length;
+  if (Array.isArray(c)) return c.reduce((n: number, p) => n + (p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text.length : 0), 0);
+  return 0;
 }
 
 const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
@@ -35,12 +44,17 @@ export function geminiProject(dir: string): string {
  * Google rechnet gecachte Tokens in `input` mit ein; Gedanken und Tool-Prompts werden wie Output bzw.
  * Input berechnet. Prompt-Texte werden nicht gelesen.
  */
-export function parseGemini(text: string, project: string, fallbackSession = ''): UsageEntry[] {
+export function parseGemini(text: string, project: string, fallbackSession = ''): { entries: UsageEntry[]; events: UsageEvent[] } {
   let session = fallbackSession;
   const msgs = new Map<string, Message>();
   let ordinal = 0;
+  const users = new Map<string, Message>();
   const add = (m: Message) => {
-    if (m.type !== 'gemini' || !m.tokens) return;
+    if (m.type === 'user') {
+      users.set(m.id ?? `u#${ordinal++}`, m);
+      return;
+    }
+    if (m.type !== 'gemini') return;
     msgs.set(m.id ?? `#${ordinal++}`, m);
   };
   const meta = (o: Record<string, unknown>) => {
@@ -82,8 +96,17 @@ export function parseGemini(text: string, project: string, fallbackSession = '')
   }
 
   const out: UsageEntry[] = [];
+  const events: UsageEvent[] = [];
+  const at = (m: Message) => (m.timestamp ? Date.parse(m.timestamp) : NaN);
+  for (const u of users.values()) {
+    const ts = at(u);
+    if (Number.isFinite(ts)) events.push({ ts, sessionId: session, project, kind: 'prompt', len: contentLength(u.content), account: GEMINI_ACCOUNT });
+  }
   for (const m of msgs.values()) {
-    const t = m.tokens!;
+    const ts0 = at(m);
+    if (Number.isFinite(ts0)) for (const c of m.toolCalls ?? []) events.push({ ts: ts0, sessionId: session, project, kind: 'toolCall', name: (c.name ?? 'tool').slice(0, 60), account: GEMINI_ACCOUNT });
+    if (!m.tokens) continue;
+    const t = m.tokens;
     const cached = n(t.cached);
     const input = Math.max(0, n(t.input) - cached) + n(t.tool);
     const output = n(t.output) + n(t.thoughts);
@@ -97,5 +120,5 @@ export function parseGemini(text: string, project: string, fallbackSession = '')
       account: GEMINI_ACCOUNT,
     });
   }
-  return out.sort((a, b) => a.ts - b.ts);
+  return { entries: out.sort((a, b) => a.ts - b.ts), events: events.sort((a, b) => a.ts - b.ts) };
 }

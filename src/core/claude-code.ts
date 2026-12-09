@@ -24,11 +24,13 @@ const MAX_STDOUT = 2 * 1024 * 1024;
 /** Übliche Installationsorte, weil Apps aus Finder/Startmenü keinen vollen PATH haben. */
 export function claudeCandidates(home = os.homedir(), platform = process.platform): string[] {
   if (platform === 'win32') {
-    return [path.join(home, '.local', 'bin', 'claude.exe'), path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs', 'claude', 'claude.exe')];
+    const w = path.win32;
+    return [w.join(home, '.local', 'bin', 'claude.exe'), w.join(process.env.LOCALAPPDATA ?? w.join(home, 'AppData', 'Local'), 'Programs', 'claude', 'claude.exe')];
   }
+  const p = path.posix;
   return [
-    path.join(home, '.local', 'bin', 'claude'),
-    path.join(home, '.claude', 'local', 'claude'),
+    p.join(home, '.local', 'bin', 'claude'),
+    p.join(home, '.claude', 'local', 'claude'),
     '/opt/homebrew/bin/claude',
     '/usr/local/bin/claude',
     '/usr/bin/claude',

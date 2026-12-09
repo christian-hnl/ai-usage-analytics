@@ -437,3 +437,9 @@ html[data-view='popover'] #root > * { animation: rise 0.45s var(--ease-spring) b
 .update-banner.compact { font-size: 12px; padding: 6px 6px 6px 10px; }
 .update-banner .btn { flex-shrink: 0; }
 nav .update-banner { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; }
+
+/* ---------- Rückblick ---------- */
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+.fact { border-left: 2px solid var(--accent-soft); padding-left: 12px; display: flex; flex-direction: column; gap: 2px; }
+.fact-value { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+@media (max-width: 1050px) { .facts { grid-template-columns: 1fr; } }
