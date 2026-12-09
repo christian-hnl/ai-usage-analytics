@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { AppState, LimitWindow, SubscriptionLimits } from '../../core/types';
 import { relativeTime } from '../../core/format';
 import { Meter } from './Charts';
@@ -60,6 +61,30 @@ export function LimitsCard({ state }: { state: AppState }) {
       <div className="card-body limits" style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(2, state.limits.length)}, minmax(0, 1fr))`, gap: 24 }}>
         {state.limits.map((l) => <AccountLimits key={`${l.account}-${l.device ?? ''}`} l={l} />)}
       </div>
+    </div>
+  );
+}
+
+/** Popover: eine Zeile pro Konto mit 5-Stunden- und Wochenlimit. */
+export function LimitsCompact({ limits }: { limits: SubscriptionLimits[] }) {
+  const cell = (label: string, w: LimitWindow | null) => {
+    if (!w) return <div className="cell" />;
+    const tone = w.pct >= 80 ? 'warn' : w.pct >= 60 ? undefined : 'good';
+    return (
+      <div className="cell" title={resetText(w.resetsAt)}>
+        <div className="top"><span>{label}</span><b>{Math.round(w.pct)} %</b></div>
+        <Meter value={w.pct / 100} tone={tone} />
+      </div>
+    );
+  };
+  return (
+    <div className="lim-compact">
+      {limits.map((l) => (
+        <Fragment key={`${l.account}-${l.device ?? ''}`}>
+          <span className="name" title={l.device ? `von ${l.device}` : undefined}>{l.account}</span>
+          {l.error ? <span className="err">{l.error}</span> : <>{cell('5 Std.', l.fiveHour)}{cell('Woche', l.sevenDay)}</>}
+        </Fragment>
+      ))}
     </div>
   );
 }

@@ -1,0 +1,11 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet
+labels: [fehler]
+body:
+  - type: textarea
+    attributes: { label: Was passiert?, description: "Bitte keine Keys, Tokens oder echten Prompt-Texte einfügen." }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Was hast du erwartet? }
+  - type: input
+    attributes: { label: Version und System, placeholder: "0.5.0, macOS 26 / Windows 11" }

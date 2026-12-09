@@ -21,7 +21,7 @@ export function loginViaBrowser(baseUrl: string, timeoutMs = 5 * 60_000): Promis
       const ok = url.searchParams.get('state') === state && /^cut_[A-Za-z0-9_-]{20,}$/.test(url.searchParams.get('token') ?? '');
       res.writeHead(ok ? 200 : 400, { 'content-type': 'text/html; charset=utf-8' });
       res.end(
-        `<!doctype html><meta charset="utf-8"><title>Claude Usage Tracker</title><body style="font:15px -apple-system,Segoe UI,sans-serif;display:grid;place-items:center;height:90vh;color:#222">` +
+        `<!doctype html><meta charset="utf-8"><title>AI Usage Analytics</title><body style="font:15px -apple-system,Segoe UI,sans-serif;display:grid;place-items:center;height:90vh;color:#222">` +
           (ok ? '<div><h2>Verbunden ✓</h2><p>Du kannst dieses Fenster schließen.</p></div>' : '<div><h2>Das hat nicht geklappt</h2><p>Bitte in der App erneut versuchen.</p></div>') +
           '</body>',
       );

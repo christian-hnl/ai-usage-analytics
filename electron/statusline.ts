@@ -34,7 +34,7 @@ const dumpFile = (a: Account) => path.join(dir, `${safeId(a.id)}.json`);
 const prevFile = (a: Account) => path.join(dir, `${safeId(a.id)}.vorher.json`);
 
 /** Das Skript, das Claude Code aufruft (läuft mit der App selbst als Node: ELECTRON_RUN_AS_NODE). */
-export const BRIDGE_JS = `// ${MARK}: von Claude Usage Tracker angelegt. Speichert rate_limits aus der Statuszeile von Claude Code.
+export const BRIDGE_JS = `// ${MARK}: von AI Usage Analytics angelegt. Speichert rate_limits aus der Statuszeile von Claude Code.
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const [dir, id] = process.argv.slice(2);
 let input = '';

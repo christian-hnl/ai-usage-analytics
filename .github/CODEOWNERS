@@ -1,0 +1,5 @@
+# Jede Änderung braucht die Freigabe des Maintainers, besonders Workflows und Deployment.
+*                 @christian-hnl
+/.github/         @christian-hnl
+/.projekt/        @christian-hnl
+/deploy/          @christian-hnl

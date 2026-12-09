@@ -53,6 +53,10 @@ export function SettingsPage({ state }: { state: AppState }) {
     <div className="page" style={{ maxWidth: 760 }}>
       <div className="page-head"><div><h1>Einstellungen</h1></div></div>
 
+      {!isWeb && <><h2 className="section-label">Konten</h2>
+      <AccountsCard state={state} /></>}
+
+      <h2 className="section-label">Anzeige</h2>
       <div className="card"><div className="card-body">
         <Row title="Währung" desc="Claude rechnet in US-Dollar ab. In Euro zeigt die App den Betrag zum damaligen Tageskurs.">
           <div className="segmented" role="group" aria-label="Währung">
@@ -77,10 +81,13 @@ export function SettingsPage({ state }: { state: AppState }) {
         </Row>}
       </div></div>
 
-      {isWeb && <DevicesCard />}
+      {isWeb && <><h2 className="section-label">Geräte</h2>
+      <DevicesCard /></>}
       {!isWeb && <>
+      <h2 className="section-label">Synchronisieren</h2>
       <SyncCard state={state} />
 
+      <h2 className="section-label">App</h2>
       <div className="card"><div className="card-body">
         {isMac && (
           <Row title="Kosten in der Menüleiste" desc="Zeigt die heutigen Kosten neben dem Symbol.">
@@ -92,8 +99,8 @@ export function SettingsPage({ state }: { state: AppState }) {
         </Row>
       </div></div>
 
-      <AccountsCard state={state} />
 
+      <h2 className="section-label">Analyse</h2>
       <div className="card"><div className="card-body">
         <Row
           title="Prompts lokal analysieren"
@@ -116,6 +123,7 @@ export function SettingsPage({ state }: { state: AppState }) {
         {rkeyMsg && <div className="small" style={{ color: rkeyMsg.ok ? 'var(--good)' : 'var(--warn)' }}>{rkeyMsg.text}</div>}
       </div></div>
 
+      <h2 className="section-label">Datenquellen</h2>
       <div className="card"><div className="card-body">
         <Row title="Datenquellen" desc="Automatisch gefunden:">
           <span />

@@ -3,7 +3,7 @@
 #   docker compose up -d
 services:
   tracker:
-    image: ghcr.io/christian-hnl/claude-usage-tracker:latest
+    image: ghcr.io/christian-hnl/ai-usage-analytics:latest
     restart: unless-stopped
     env_file: .env
     volumes:

@@ -27,7 +27,7 @@ export interface DemoData {
 export function demoData(now: number, days = 120): DemoData {
   let seed = 42;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const projects = ['shop-frontend', 'api-gateway', 'claude-usage-tracker', 'notizen', 'infra'];
+  const projects = ['shop-frontend', 'api-gateway', 'ai-usage-analytics', 'notizen', 'infra'];
   const models = ['claude-opus-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
   const tools = ['Read', 'Read', 'Read', 'Edit', 'Edit', 'Bash', 'Bash', 'Grep', 'Glob', 'Write', 'Agent', 'WebFetch'];
   const entries: UsageEntry[] = [];
@@ -96,9 +96,9 @@ export function demoData(now: number, days = 120): DemoData {
   // Eine laufende Session in der letzten Stunde, damit das 5-Stunden-Fenster aktiv ist.
   for (let m = 0; m < 40; m++) {
     const ts = now - (40 - m) * 75_000;
-    push({ ts, model: 'claude-opus-5-5', project: 'claude-usage-tracker', sessionId: 'demo-live', input: 800, output: 900, cacheRead: 30_000 + m * 2_500, cacheWrite: 1_500 });
-    if (m % 5 === 0) events.push({ ts: ts - 1_000, project: 'claude-usage-tracker', sessionId: 'demo-live', kind: 'prompt', len: 120, flags: promptFlags(SAMPLE_PROMPTS[3]) });
-    events.push({ ts: ts + 500, project: 'claude-usage-tracker', sessionId: 'demo-live', kind: 'toolCall', name: 'Edit' });
+    push({ ts, model: 'claude-opus-5-5', project: 'ai-usage-analytics', sessionId: 'demo-live', input: 800, output: 900, cacheRead: 30_000 + m * 2_500, cacheWrite: 1_500 });
+    if (m % 5 === 0) events.push({ ts: ts - 1_000, project: 'ai-usage-analytics', sessionId: 'demo-live', kind: 'prompt', len: 120, flags: promptFlags(SAMPLE_PROMPTS[3]) });
+    events.push({ ts: ts + 500, project: 'ai-usage-analytics', sessionId: 'demo-live', kind: 'toolCall', name: 'Edit' });
   }
   entries.sort((a, b) => a.ts - b.ts);
   events.sort((a, b) => a.ts - b.ts);

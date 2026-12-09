@@ -27,7 +27,7 @@ app.use('/*', serveStatic({ root: webRoot }));
 app.get('*', serveStatic({ root: webRoot, path: 'index.html' }));
 
 const port = Number(process.env.PORT ?? 8080);
-serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, () => console.log(`Claude Usage Tracker Web läuft auf Port ${port}`));
+serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, () => console.log(`AI Usage Analytics Web läuft auf Port ${port}`));
 
 /** EZB-Tageskurse für die Umrechnung zum Zeitpunkt der Nutzung, alle 6 Stunden ergänzen. */
 async function refreshFx() {

@@ -1,4 +1,4 @@
-import { AccountLimits } from '../components/Limits';
+import { LimitsCompact } from '../components/Limits';
 import { Counted } from '../components/Motion';
 import { fillAmount, formatDuration, formatMoney, formatPct, formatTime, formatTokens, relativeTime } from '../../core/format';
 import type { AppState } from '../../core/types';
@@ -20,7 +20,7 @@ export function Popover({ state }: { state: AppState }) {
   return (
     <div className="pop">
       <div className="pop-head">
-        <div className="title"><span style={{ color: 'var(--accent)', display: 'inline-flex' }}><Logo /></span> Claude Usage</div>
+        <div className="title"><span style={{ color: 'var(--accent)', display: 'inline-flex' }}><Logo /></span> AI Usage Analytics</div>
         <div style={{ display: 'flex', gap: 2 }}>
           <button className="icon-btn" title="Aktualisieren" onClick={() => void bridge.refresh()}><Refresh /></button>
           <button className="icon-btn" title="Dashboard öffnen" onClick={() => void bridge.openDashboard()}><Expand /></button>
@@ -62,8 +62,8 @@ export function Popover({ state }: { state: AppState }) {
 
             {state.limits.length > 0 && (
               <div className="pop-section">
-                <div className="row"><span className="label">Abo-Limits</span></div>
-                {state.limits.map((l) => <AccountLimits key={`${l.account}-${l.device ?? ''}`} l={l} compact />)}
+                <div className="row"><span className="label">Abo-Limits</span><span className="small faint">aus Claude Code</span></div>
+                <LimitsCompact limits={state.limits} />
               </div>
             )}
 
@@ -71,7 +71,7 @@ export function Popover({ state }: { state: AppState }) {
               <div className="row">
                 <span className="label">5-Stunden-Fenster</span>
                 {block ? (
-                  <span className="small muted"><i className="live-dot" aria-hidden />endet {formatTime(block.end)} · in {formatDuration(block.end - now)}</span>
+                  <span className="small muted nowrap"><i className="live-dot" aria-hidden />bis {formatTime(block.end)}</span>
                 ) : (
                   <span className="small faint">nicht aktiv</span>
                 )}
@@ -87,6 +87,7 @@ export function Popover({ state }: { state: AppState }) {
                     <div><span className="small muted">Pro Stunde</span><b className="num">{formatMoney(block.burnRate, money)}</b></div>
                     <div><span className="small muted">Prognose</span><b className="num">{formatMoney(block.projectedCost, money)}</b></div>
                   </div>
+                  <div className="small muted">Endet in {formatDuration(block.end - now)}</div>
                   {local.maxBlockCost > 0 && (
                     <div className="small faint">Balken im Verhältnis zu deinem bisher teuersten Fenster ({formatMoney(local.maxBlockCost, money)}).</div>
                   )}

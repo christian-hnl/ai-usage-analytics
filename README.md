@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/logo.svg" width="96" height="96" alt="Logo: drei ansteigende Münzstapel"></p>
 
-<h1 align="center">Claude Usage Tracker</h1>
+<h1 align="center">AI Usage Analytics</h1>
 
-Eine schlanke Menüleisten-App für **macOS** und **Windows**, die zeigt, wie viel du mit Claude verbrauchst und wie effizient du dabei arbeitest.
+Eine schlanke Menüleisten-App für **macOS** und **Windows**, die zeigt, wie viel du mit KI-Coding-Tools verbrauchst und wie effizient du dabei arbeitest. Heute mit Claude Code und der Anthropic-API, weitere Anbieter folgen. Kein offizielles Produkt von Anthropic.
 
 - **Menüleiste / Infobereich:** Die heutigen Kosten stehen direkt neben dem Symbol (macOS). Ein Klick öffnet ein kompaktes Popover.
 - **Popover:** Kosten von heute im Vergleich zu gestern, ein Verlauf über 14 Tage, das aktuelle **5-Stunden-Fenster** mit Tempo und Prognose sowie Effizienz-Score und wichtigster Tipp.
@@ -20,7 +20,7 @@ Die Oberfläche ist auf Deutsch.
 ## Installieren
 
 1. Unter [Releases](../../releases/latest) die passende Datei herunterladen: **`.dmg`** für macOS (Apple Silicon und Intel), **`.exe`** für Windows (x64 und ARM).
-2. macOS: die App in den Programme-Ordner ziehen. Beim ersten Start blockiert macOS sie, weil sie nicht von Apple notarisiert ist: **Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen** (oder im Terminal `xattr -cr "/Applications/Claude Usage Tracker.app"`).
+2. macOS: die App in den Programme-Ordner ziehen. Beim ersten Start blockiert macOS sie, weil sie nicht von Apple notarisiert ist: **Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen** (oder im Terminal `xattr -cr "/Applications/AI Usage Analytics.app"`).
 3. Windows: SmartScreen meldet „Unbekannter Herausgeber“: **Weitere Informationen → Trotzdem ausführen**.
 
 Die App braucht kein Konto: Sie liest die lokalen Claude-Code-Logs. API-Key, Abo-Limits und Sync sind optional und werden in den Einstellungen eingerichtet. Selbst bauen geht auch, siehe [Installer bauen](#installer-bauen).
@@ -87,15 +87,15 @@ Die Desktop-Apps können ihre Daten auf deinen eigenen Server laden. Dort gibt e
 Jeder kann seinen eigenen Sync-Server betreiben. Voraussetzung: ein Server mit Docker (z. B. ein kleiner VPS) und eine (Sub-)Domain, deren DNS-Eintrag (A bzw. AAAA) auf den Server zeigt. Die Ports 80 und 443 müssen frei sein.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/christian-hnl/claude-usage-tracker/main/deploy/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/christian-hnl/ai-usage-analytics/main/deploy/install.sh | sh
 ```
 
-Das Skript fragt nach der Domain, erzeugt ein zufälliges Web-Passwort, lädt das fertige Image (`ghcr.io/christian-hnl/claude-usage-tracker`, für amd64 und arm64) und startet Tracker und Caddy (HTTPS automatisch über Let's Encrypt). Danach in jeder Desktop-App: **Einstellungen → Synchronisieren → Adresse eintragen → Im Browser verbinden**.
+Das Skript fragt nach der Domain, erzeugt ein zufälliges Web-Passwort, lädt das fertige Image (`ghcr.io/christian-hnl/ai-usage-analytics`, für amd64 und arm64) und startet Tracker und Caddy (HTTPS automatisch über Let's Encrypt). Danach in jeder Desktop-App: **Einstellungen → Synchronisieren → Adresse eintragen → Im Browser verbinden**.
 
-- **Update:** `cd ~/claude-usage-tracker && docker compose pull && docker compose up -d`
+- **Updates:** laufen automatisch jede Nacht (Cron, `update.sh` im Installationsordner). Abschalten mit `AUTO_UPDATE=0` beim Installieren, von Hand jederzeit `~/ai-usage-analytics/update.sh`.
 - **Von Hand:** `deploy/docker-compose.yml`, `deploy/Caddyfile` und `deploy/.env.example` (als `.env`, ausgefüllt) in einen Ordner legen, dann `docker compose up -d`.
 - **Schon ein Reverse-Proxy da** (nginx, Traefik, Caddy): den `caddy`-Dienst weglassen, beim `tracker` `ports: ["127.0.0.1:8080:8080"]` freigeben und die Domain dorthin leiten.
-- **Selbst bauen statt Image:** im Repo `docker build -t claude-usage-tracker .`
+- **Selbst bauen statt Image:** im Repo `docker build -t ai-usage-analytics .`
 - **Lokal testen ohne Docker:** `npm run serve:web` (Passwort `bitte-lokal-aendern`, http://localhost:8080).
 
 **Nichts doppelt, nichts vergessen:** Jeder Eintrag hat eine stabile ID aus der Claude-Code-Antwort. Der Server speichert jede ID nur einmal, auch wenn zwei Geräte dieselben Logs haben (z. B. ein geteilter Claude-Ordner). Jedes Gerät merkt sich, welche IDs der Server bestätigt hat, und schickt alles andere, egal wie alt. So werden Offline-Phasen und später gefundene Logs vollständig nachgeholt. Lokale Daten und API-Kosten werden getrennt angezeigt und nie addiert.
@@ -117,7 +117,7 @@ npm run dist:win   # release/*.exe (x64 + arm64)
 
 ### Signieren und Veröffentlichen
 
-Ohne Apple-Zertifikat wird die Mac-App nur ad hoc signiert. Beim ersten Start blockiert macOS sie: Öffne dann **Systemeinstellungen → Datenschutz & Sicherheit** und klicke unten auf **Trotzdem öffnen** (alternativ im Terminal `xattr -cr "/Applications/Claude Usage Tracker.app"`). Windows SmartScreen zeigt „Unbekannter Herausgeber“: **Weitere Informationen → Trotzdem ausführen**. Für die Eigennutzung ist das in Ordnung. Für eine Veröffentlichung trägst du diese Repository-Secrets ein, der Release-Workflow nutzt sie automatisch:
+Ohne Apple-Zertifikat wird die Mac-App nur ad hoc signiert. Beim ersten Start blockiert macOS sie: Öffne dann **Systemeinstellungen → Datenschutz & Sicherheit** und klicke unten auf **Trotzdem öffnen** (alternativ im Terminal `xattr -cr "/Applications/AI Usage Analytics.app"`). Windows SmartScreen zeigt „Unbekannter Herausgeber“: **Weitere Informationen → Trotzdem ausführen**. Für die Eigennutzung ist das in Ordnung. Für eine Veröffentlichung trägst du diese Repository-Secrets ein, der Release-Workflow nutzt sie automatisch:
 
 | Secret | Wofür |
 | --- | --- |

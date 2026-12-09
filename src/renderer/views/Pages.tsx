@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { formatDate, formatDuration, formatMoney, formatPct, formatTokens, relativeTime } from '../../core/format';
 import { familyOf, prettyModel } from '../../core/pricing';
 import type { AppState, GroupRow, Settings } from '../../core/types';
-import { bridge } from '../bridge';
+import { bridge, isWeb } from '../bridge';
 import { CostBars, familyColor, Meter } from '../components/Charts';
 import { RangePicker } from '../components/RangePicker';
 import { Alert, Cloud, Logo } from '../components/Icons';
@@ -33,15 +33,48 @@ export function Stat({ label, value, foot }: { label: string; value: ReactNode; 
   );
 }
 
-export function NoData() {
+export function NoData({ state, go }: { state?: AppState; go?: (p: string) => void }) {
+  if (isWeb || !state || !go) {
+    return (
+      <div className="card empty">
+        <Logo size={32} />
+        <h3>Noch keine Daten</h3>
+        <p>{isWeb ? 'Sobald sich eine Desktop-App verbindet und synchronisiert, erscheinen hier ihre Daten.' : 'Sobald du Claude Code verwendest, erscheinen hier deine Kosten und Tokens.'}</p>
+      </div>
+    );
+  }
+  const keys = state.accountKeys;
+  const abo = keys.some((k) => k.statusline);
   return (
-    <div className="card empty">
-      <Logo size={32} />
-      <h3>Noch keine Daten von Claude Code gefunden</h3>
-      <p>
-        Die App liest die Transkripte, die Claude Code lokal speichert, unter <span className="code">~/.claude/projects</span> und{' '}
-        <span className="code">~/.config/claude/projects</span>. Liegen sie woanders, trage den Ordner in den Einstellungen ein.
-      </p>
+    <div className="card onboard">
+      <Logo size={64} />
+      <div>
+        <h2>Willkommen bei AI Usage Analytics</h2>
+        <p>Die App liest die Daten, die Claude Code ohnehin auf deinem Rechner speichert. Es gibt kein Konto und keine Anmeldung. Drei Schritte, die meisten optional:</p>
+        <div className="steps">
+          <div className="step">
+            <div>
+              <h4>Claude Code einmal benutzen</h4>
+              <p>Gesucht wird in <span className="code">~/.claude/projects</span>. Liegen deine Daten woanders, trag den Ordner unter Einstellungen ein.</p>
+            </div>
+            <button className="btn" onClick={() => go('settings')}>Ordner wählen</button>
+          </div>
+          <div className={`step ${abo ? 'done' : ''}`}>
+            <div>
+              <h4>Abo-Limits anzeigen (Pro/Max)</h4>
+              <p>Verbindet die App mit der Statuszeile von Claude Code. Kein Login, kein Token.</p>
+            </div>
+            {!abo && <button className="btn" onClick={() => go('settings')}>Abo verbinden</button>}
+          </div>
+          <div className={`step ${state.sync.configured ? 'done' : ''}`}>
+            <div>
+              <h4>Geräte synchronisieren</h4>
+              <p>Mit deinem eigenen Server siehst du alle Rechner zusammen, ohne Doppelte. Anleitung in der README.</p>
+            </div>
+            {!state.sync.configured && <button className="btn" onClick={() => go('settings')}>Einrichten</button>}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -61,7 +94,7 @@ export function OverviewPage({ state, go }: { state: AppState; go: (p: string) =
         <RangePicker state={state} />
       </PageHead>
       {!local.hasData ? (
-        <NoData />
+        <NoData state={state} go={go} />
       ) : (
         <>
           <div className="grid-4">
