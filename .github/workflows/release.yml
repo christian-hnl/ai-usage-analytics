@@ -53,7 +53,10 @@ jobs:
             # Leere Secret-Variablen würde electron-builder als Pfad lesen.
             unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             echo "Keine Signing-Secrets: ad-hoc signierter Build (läuft auf Apple Silicon, Gatekeeper fragt beim ersten Start)"
-            npx electron-builder --mac --publish never -c.mac.identity=-
+            npx electron-builder --mac --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false
+            # Ad-hoc-Signatur + Hardened Runtime: dyld lehnt das Electron Framework ab (verschiedene Team-IDs), die App startet nicht.
+            APP=$(find release -maxdepth 3 -name '*.app' -type d | head -1)
+            codesign -dv "$APP" 2>&1 | tee /dev/stderr | grep -q 'flags=0x10002' && { echo "::error::Mac-App ist ad hoc mit Hardened Runtime signiert und würde nicht starten"; exit 1; } || true
           fi
 
       - name: Installer bauen (Windows)
