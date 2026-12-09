@@ -5,7 +5,8 @@ ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY . .
-RUN npm run build:server
+ARG GIT_COMMIT=""
+RUN GIT_COMMIT=$GIT_COMMIT npm run build:server
 
 FROM node:24-slim
 WORKDIR /app

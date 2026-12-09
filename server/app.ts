@@ -10,6 +10,8 @@ import { checkPassword, checkProxySecret, createSession, SESSION_COOKIE, SESSION
 import type { Device, Store } from './store';
 
 export interface AppOptions {
+  /** Version und Commit des laufenden Servers, für /api/health. */
+  build?: { version: string; commit: string };
   password: string;
   /** Cookies nur über HTTPS senden (aus bei lokalem Test über http) */
   secureCookies: boolean;
@@ -231,7 +233,7 @@ export function createApp(store: Store, opts: AppOptions) {
     return c.json({ ...store.rows(afterE, afterV, c.get('device').id), limits: store.limits(c.get('device').id), fx: fx ? JSON.parse(fx) : null });
   });
 
-  app.get('/api/health', (c) => c.json({ ok: true }));
+  app.get('/api/health', (c) => c.json({ ok: true, version: opts.build?.version ?? 'dev', commit: opts.build?.commit ?? '' }));
 
   return app;
 }

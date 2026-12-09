@@ -28,7 +28,7 @@ if [ -z "${PROJEKT_ROLLBACK:-}" ]; then
 	docker run --rm -v "$PWD":/src:ro node:24-slim sh -c 'cp -r /src /app && cd /app && export ELECTRON_SKIP_BINARY_DOWNLOAD=1 && npm ci --ignore-scripts --silent && npx vitest run --config vitest.config.mts' \
 		|| { echo "Tests fehlgeschlagen – nichts geändert"; exit 1; }
 fi
-docker compose -f .projekt/compose.yml build --quiet
+GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || true) docker compose -f .projekt/compose.yml build --quiet
 docker compose -f .projekt/compose.yml up -d --remove-orphans
 
 # 3. Caddy-Seite nur bei Änderung – Caddy prüft sie, bei Fehler gilt wieder die alte

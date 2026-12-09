@@ -1,5 +1,5 @@
 import { useCountUp } from './Motion';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { formatDate, formatMoney, formatTokens } from '../../core/format';
 import type { DayBucket, Granularity, ModelFamily, Settings } from '../../core/types';
 
@@ -15,6 +15,21 @@ export const FAMILIES: { key: ModelFamily; label: string }[] = [
 export const familyColor = (f: ModelFamily) => `var(--s-${f})`;
 
 type Money = Pick<Settings, 'currency' | 'eurRate'>;
+
+/** Echte Breite eines Elements, damit SVG-Text und Punkte nicht verzerrt werden. */
+function useWidth(ref: RefObject<HTMLElement | null>, fallback: number): number {
+  const [w, setW] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => { if (el.clientWidth > 0) setW(Math.round(el.clientWidth)); };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return w;
+}
 
 /** Obergrenze, die sich in vier glatte Schritte teilen lässt (0, 5, 10, 15, 20 …). */
 function niceMax(v: number): number {
@@ -57,7 +72,7 @@ export function StackedBars({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const width = 720;
+  const width = useWidth(ref, 720);
   const pad = { l: 52, r: 8, t: 8, b: 24 };
   const used = series.filter((s) => buckets.some((b) => s.value(b) > 0));
   const totals = buckets.map((b) => used.reduce((a, s) => a + s.value(b), 0));
@@ -68,12 +83,12 @@ export function StackedBars({
   const bw = Math.max(2, Math.min(28, slot * 0.62));
   const y = (v: number) => pad.t + ih - (v / max) * ih;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
-  const labelEvery = Math.ceil(buckets.length / 8);
+  const labelEvery = Math.ceil(buckets.length / Math.max(3, Math.floor(iw / 72)));
   const tip = hover !== null ? buckets[hover] : null;
 
   return (
     <div className="chart" ref={ref} onMouseLeave={() => setHover(null)}>
-      <svg key={`${buckets[0]?.date}-${buckets.length}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" style={{ height }} role="img" aria-label={ariaLabel}>
+      <svg key={`${buckets[0]?.date}-${buckets.length}`} viewBox={`0 0 ${width} ${height}`} style={{ height }} role="img" aria-label={ariaLabel}>
         <g className="grid">
           {ticks.map((t) => <line key={t} x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} />)}
         </g>
@@ -222,20 +237,23 @@ export function BarList({ rows, fmt }: { rows: { label: ReactNode; value: number
 
 /** Kleine Linie für die letzten Tage (Popover). */
 export function Sparkline({ values, height = 36 }: { values: number[]; height?: number }) {
-  const width = 300;
+  const ref = useRef<HTMLDivElement>(null);
+  const width = useWidth(ref, 300);
   const path = useMemo(() => {
     const max = Math.max(...values, 0.0001);
     const step = width / Math.max(1, values.length - 1);
     return values.map((v, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(1)},${(height - 3 - (v / max) * (height - 6)).toFixed(1)}`).join(' ');
-  }, [values, height]);
+  }, [values, height, width]);
   const last = values[values.length - 1] ?? 0;
   const max = Math.max(...values, 0.0001);
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" style={{ width: '100%', height, display: 'block', overflow: 'visible' }} aria-hidden>
+    <div ref={ref}>
+    <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height, display: 'block', overflow: 'visible' }} aria-hidden>
       <path className="spark-area" d={`${path} L${width},${height} L0,${height} Z`} fill="var(--accent)" opacity={0.08} />
       <path className="spark-line" pathLength={1} d={path} fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
       <circle className="spark-dot" cx={width} cy={height - 3 - (last / max) * (height - 6)} r={3} fill="var(--accent)" />
     </svg>
+    </div>
   );
 }
 

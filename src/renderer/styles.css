@@ -196,10 +196,16 @@ html[data-platform='darwin'] .sidebar { padding-top: 52px; }
 .nav-item svg { flex: none; opacity: 0.85; }
 .sidebar .foot { margin-top: auto; padding: 10px; font-size: 11px; color: var(--text-3); -webkit-app-region: no-drag; }
 
-.main { overflow: auto; }
+.main { overflow: auto; min-width: 0; }
+.card-body:has(> table.list) { overflow-x: auto; }
+@media (max-width: 900px) {
+  .app { grid-template-columns: 184px 1fr; }
+  .page { padding: 22px 20px 40px; }
+}
 .page { max-width: 1080px; margin: 0 auto; padding: 28px 36px 48px; display: flex; flex-direction: column; gap: 20px; }
 html[data-platform='darwin'] .page { padding-top: 34px; }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.page-head > :first-child { min-width: 0; }
 .page-head h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
 .page-head p { margin: 4px 0 0; color: var(--text-2); }
 .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -439,7 +445,7 @@ html[data-view='popover'] #root > * { animation: rise 0.45s var(--ease-spring) b
 nav .update-banner { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; }
 
 /* ---------- Rückblick ---------- */
-.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+.recap-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
 .fact { border-left: 2px solid var(--accent-soft); padding-left: 12px; display: flex; flex-direction: column; gap: 2px; }
 .fact-value { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
-@media (max-width: 1050px) { .facts { grid-template-columns: 1fr; } }
+@media (max-width: 1050px) { .recap-facts { grid-template-columns: 1fr; } }

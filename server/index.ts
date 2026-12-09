@@ -31,15 +31,21 @@ const review = reviewOn
       run: (prompts: string[]) => reviewViaClaudeCode(prompts, { bin: process.env.CLAUDE_BIN || null, model: process.env.REVIEW_MODEL || 'opus' }),
     }
   : undefined;
-const app = createApp(store, { password, secureCookies: process.env.INSECURE_COOKIES !== '1', proxySecret, review });
+declare const __APP_VERSION__: string, __APP_COMMIT__: string;
+const build = { version: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev', commit: typeof __APP_COMMIT__ === 'string' ? __APP_COMMIT__ : '' };
+const app = createApp(store, { build, password, secureCookies: process.env.INSECURE_COOKIES !== '1', proxySecret, review });
 if (review) console.log(`KI-Review über Claude Code ist eingeschaltet (höchstens ${review.perDay} am Tag).`);
 
 const webRoot = process.env.WEB_ROOT ?? 'dist-web';
-app.use('/*', serveStatic({ root: webRoot }));
-app.get('*', serveStatic({ root: webRoot, path: 'index.html' }));
+// index.html nie zwischenspeichern, damit nach einem Update sofort die neue Version lädt.
+// Dateien unter /assets/ tragen einen Inhalts-Hash im Namen und dürfen lange im Cache bleiben.
+const noCache = { onFound: (_p: string, c: { header: (k: string, v: string) => void }) => c.header('Cache-Control', 'no-cache') };
+app.use('/assets/*', serveStatic({ root: webRoot, onFound: (_p, c) => c.header('Cache-Control', 'public, max-age=31536000, immutable') }));
+app.use('/*', serveStatic({ root: webRoot, ...noCache }));
+app.get('*', serveStatic({ root: webRoot, path: 'index.html', ...noCache }));
 
 const port = Number(process.env.PORT ?? 8080);
-serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, () => console.log(`AI Usage Analytics Web läuft auf Port ${port}`));
+serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, () => console.log(`AI Usage Analytics Web ${build.version} (${build.commit || '?'}) läuft auf Port ${port}`));
 
 /** EZB-Tageskurse für die Umrechnung zum Zeitpunkt der Nutzung, alle 6 Stunden ergänzen. */
 async function refreshFx() {
