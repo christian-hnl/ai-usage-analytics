@@ -80,7 +80,7 @@ export function webBridge(): TrackerApi {
 
   const make = (): AppState => {
     const now = Date.now();
-    const reviewState: ReviewState = { keyConfigured: false, estimate: null, preview: [], last: review, running: false, error: null };
+    const reviewState: ReviewState = { keyConfigured: false, via: 'api', ready: false, hint: null, estimate: null, preview: [], last: review, running: false, error: null };
     const mon = moneyState(settings, fx);
     const f = settings.accountFilter;
     const pick = <T extends { account?: string }>(l: T[]) => (f ? l.filter((e) => e.account === f) : l);
@@ -99,6 +99,7 @@ export function webBridge(): TrackerApi {
       api: { configured: false, fetchedAt: null, error: null, loading: false, ...buildApiSnapshot([], settings.range, now) },
       review: reviewState,
       update: EMPTY_UPDATE,
+      providers: { codex: { enabled: false, sessions: 0 }, gemini: { enabled: false, sessions: 0 }, openai: { keyConfigured: false, error: null, fetchedAt: null }, cursor: { keyConfigured: false, error: null, fetchedAt: null, email: null } },
       settings,
       platform: 'web',
       version: 'Web',
@@ -130,6 +131,7 @@ export function webBridge(): TrackerApi {
     },
     setAccountKey: notAvailable,
     setStatusline: notAvailable,
+    setProviderKey: notAvailable,
     syncLogin: notAvailable,
     setReviewKey: notAvailable,
     setSync: notAvailable,

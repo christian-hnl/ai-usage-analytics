@@ -1,76 +1,12 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { z } from 'zod';
 import { costFor } from '../src/core/pricing';
 import type { PromptReview, ReviewEstimate } from '../src/core/review-types';
+import { buildUserMessage, cleanOutput, REVIEW_MODEL, ReviewSchema, SYSTEM } from '../src/core/review-prompt';
 
-export const REVIEW_MODEL = 'claude-opus-5-5';
-const MAX_PROMPTS = 30;
-const MAX_CHARS = 1200;
+export { redact, sample } from '../src/core/review-prompt';
+export { REVIEW_MODEL };
 
-const ReviewSchema = z.object({
-  summary: z.string(),
-  score: z.number(),
-  strengths: z.array(z.string()),
-  improvements: z.array(
-    z.object({
-      title: z.string(),
-      problem: z.string(),
-      before: z.string(),
-      after: z.string(),
-    }),
-  ),
-  habits: z.array(z.string()),
-});
-
-const SYSTEM = `Du bewertest, wie gut jemand Claude Code (einen KI-Coding-Assistenten im Terminal) anweist.
-Du bekommst eine Stichprobe echter Prompts dieser Person, neueste zuerst, jeweils gekürzt.
-
-Bewerte nach den Empfehlungen von Anthropic für Claude Code:
-- Konkret statt vage: Datei, Symptom und "fertig"-Kriterium nennen.
-- Vorhandenes Material direkt mitgeben (@datei, Screenshot, Log) statt es zu beschreiben.
-- Claude eine Prüfmöglichkeit geben (Test, erwartete Ausgabe).
-- Bei unklarem Ziel erst brainstormen oder sich interviewen lassen, dann in frischer Session bauen.
-- Nach zwei erfolglosen Korrekturen /clear und ein besserer Prompt statt einer dritten Korrektur.
-- Umfang sagen, wenn mehr als das Minimum gewünscht ist ("be ambitious").
-- Kurze Bestätigungen wie "ja" oder "weiter" sind in Ordnung und kein Problem.
-
-Antworte auf Deutsch, freundlich, ehrlich und konkret. Keine Schmeichelei.
-- summary: 2–3 Sätze Gesamteindruck.
-- score: 0–100, wie nah die Prompts an den Empfehlungen sind.
-- strengths: 2–4 Dinge, die schon gut laufen.
-- improvements: die 3–5 wirkungsvollsten Verbesserungen. "before" ist ein echter, gekürzter Prompt aus der Stichprobe (keine Geheimnisse übernehmen), "after" eine bessere Fassung.
-- habits: 2–3 kleine Gewohnheiten für die nächste Woche.`;
-
-/** Entfernt offensichtliche Geheimnisse, bevor etwas das Gerät verlässt. */
-export function redact(text: string): string {
-  return text
-    .replace(/sk-ant-[A-Za-z0-9_-]{8,}/g, '[KEY]')
-    .replace(/\b(sk|pk|rk)_(live|test)_[A-Za-z0-9]{8,}/g, '[KEY]')
-    .replace(/\bgh[pousr]_[A-Za-z0-9]{20,}/g, '[TOKEN]')
-    .replace(/\bAKIA[0-9A-Z]{16}\b/g, '[AWS-KEY]')
-    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+/g, '[JWT]')
-    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[E-MAIL]')
-    .replace(/(password|passwort|secret|token|api[_-]?key)\s*[:=]\s*\S+/gi, '$1=[ENTFERNT]');
-}
-
-/** Wählt eine Stichprobe: neueste zuerst, ohne Mini-Bestätigungen und Duplikate. */
-export function sample(prompts: { ts: number; text: string }[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const p of prompts) {
-    const t = p.text.trim();
-    if (t.length < 12 || seen.has(t)) continue;
-    seen.add(t);
-    out.push(redact(t.length > MAX_CHARS ? `${t.slice(0, MAX_CHARS)} […]` : t));
-    if (out.length >= MAX_PROMPTS) break;
-  }
-  return out;
-}
-
-function buildUserMessage(prompts: string[]): string {
-  return prompts.map((p, i) => `<prompt nr="${i + 1}">\n${p}\n</prompt>`).join('\n\n');
-}
 
 export function estimate(prompts: string[]): ReviewEstimate {
   const chars = SYSTEM.length + buildUserMessage(prompts).length;

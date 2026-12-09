@@ -120,7 +120,7 @@ function ReviewCard({ state, go }: { state: AppState; go: (p: string) => void })
         <h3 className="card-title" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <span style={{ color: 'var(--accent)', display: 'inline-flex' }}><Sparkle /></span> KI-Review deiner Prompts
         </h3>
-        {last && <span className="small faint">zuletzt {relativeTime(last.createdAt)} · {last.prompts} Prompts · {formatMoney(last.costUsd, m)}</span>}
+        {last && <span className="small faint">zuletzt {relativeTime(last.createdAt)} · {last.prompts} Prompts · {last.via && last.via !== 'api' ? 'über dein Abo' : formatMoney(last.costUsd, m)}</span>}
       </div>
       <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {isWeb ? (
@@ -131,19 +131,21 @@ function ReviewCard({ state, go }: { state: AppState; go: (p: string) => void })
           </div>
         ) : !state.settings.analyzePrompts ? (
           <div className="muted">Die Prompt-Analyse ist in den Einstellungen ausgeschaltet.</div>
-        ) : !r.keyConfigured ? (
+        ) : !r.ready ? (
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'center' }}>
             <span className="muted">
-              Claude bewertet eine Stichprobe deiner letzten Prompts und zeigt dir an echten Beispielen, wie es besser geht. Dafür brauchst du einen
-              API-Key. Die Prompts gehen dabei an die Anthropic-API.
+              Claude bewertet eine Stichprobe deiner letzten Prompts und zeigt dir an echten Beispielen, wie es besser geht. Das geht über Claude Code
+              mit deinem Abo, über deinen eigenen Server oder mit einem API-Key. {r.hint}
             </span>
-            <button className="btn" onClick={() => go('settings')}>{isDemo ? 'Einrichten' : 'API-Key eintragen'}</button>
+            <button className="btn" onClick={() => go('settings')}>Einrichten</button>
           </div>
         ) : (
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'center' }}>
             <span className="muted">
               {r.estimate
-                ? <>Sendet {r.estimate.prompts} Prompts aus dem Zeitraum an {r.estimate.model}. Kosten etwa {formatMoney(r.estimate.costUsd, m)}. Schlüssel, Tokens und E-Mail-Adressen werden vorher geschwärzt.</>
+                ? r.via === 'api'
+                  ? <>Sendet {r.estimate.prompts} Prompts aus dem Zeitraum an {r.estimate.model}. Kosten etwa {formatMoney(r.estimate.costUsd, m)}. Schlüssel, Tokens und E-Mail-Adressen werden vorher geschwärzt.</>
+                  : <>Sendet {r.estimate.prompts} Prompts aus dem Zeitraum {r.via === 'server' ? 'an deinen Server, der sie' : 'an Claude Code, das sie'} über dein Claude-Abo bewerten lässt. Keine Extrakosten. Schlüssel, Tokens und E-Mail-Adressen werden vorher geschwärzt.</>
                 : 'Im gewählten Zeitraum gibt es keine passenden Prompts.'}
               {r.preview.length > 0 && (
                 <> <a href="#" style={{ color: 'var(--accent)', textDecoration: 'none' }} onClick={(e) => { e.preventDefault(); setShowPreview((v) => !v); }}>

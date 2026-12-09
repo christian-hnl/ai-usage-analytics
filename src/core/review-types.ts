@@ -5,8 +5,12 @@ export interface ReviewEstimate {
   model: string;
 }
 
+export type ReviewVia = 'api' | 'local' | 'server';
+
 export interface PromptReview {
   createdAt: number;
+  /** Weg des Reviews; ohne Angabe: API-Key */
+  via?: ReviewVia;
   model: string;
   prompts: number;
   costUsd: number;
@@ -19,6 +23,12 @@ export interface PromptReview {
 
 export interface ReviewState {
   keyConfigured: boolean;
+  /** Gewählter Weg */
+  via: ReviewVia;
+  /** Kann mit dem gewählten Weg gestartet werden */
+  ready: boolean;
+  /** Status des gewählten Wegs, z. B. „Claude Code ist angemeldet“ */
+  hint: string | null;
   estimate: ReviewEstimate | null;
   /** Die Prompts, die gesendet würden (zur Ansicht vor dem Senden) */
   preview: string[];

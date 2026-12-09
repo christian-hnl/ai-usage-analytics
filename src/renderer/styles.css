@@ -27,6 +27,8 @@
   --s-sonnet: #f47230;
   --s-haiku: #00b894;
   --s-fable: #f2a600;
+  --s-gpt: #7c5cd6;
+  --s-gemini: #e0457b;
   --s-other: #a1a1aa;
 }
 
@@ -54,6 +56,8 @@
     --s-sonnet: #e76624;
     --s-haiku: #00a888;
     --s-fable: #d28e05;
+    --s-gpt: #9479e6;
+    --s-gemini: #ea5f90;
     --s-other: #71717a;
   }
 }

@@ -1,9 +1,10 @@
 import { buildApiSnapshot, buildSnapshot } from '../core/aggregate';
 import { demoData } from '../core/demo';
 import { moneyState } from '../core/money';
+import { costFor } from '../core/pricing';
 import { EMPTY_UPDATE } from '../core/update';
 import type { PromptReview, ReviewState } from '../core/review-types';
-import { DEFAULT_SETTINGS, type AppState, type Settings, type SubscriptionLimits } from '../core/types';
+import { DEFAULT_SETTINGS, type AppState, type Settings, type SubscriptionLimits, type UsageEntry } from '../core/types';
 import type { TrackerApi } from '../../electron/preload';
 import { webBridge } from './web';
 
@@ -50,7 +51,10 @@ function demoBridge(): TrackerApi {
   const withApi = params.has('api');
   const review: ReviewState = {
     keyConfigured: true,
-    estimate: { prompts: 30, inputTokens: 4200, costUsd: 0.08, model: 'claude-opus-5-5' },
+    via: 'local',
+    ready: true,
+    hint: 'Claude Code ist angemeldet. Das Review läuft über dein Claude-Abo, ohne Extrakosten.',
+    estimate: { prompts: 30, inputTokens: 4200, costUsd: 0, model: 'claude-opus-5-5' },
     preview: data.prompts.slice(0, 6),
     last: params.has('noreview') ? null : DEMO_REVIEW,
     running: false,
@@ -72,11 +76,14 @@ function demoBridge(): TrackerApi {
     });
     const allLimits = [lim('Privat', 'Max 5×', 42, 63, 71), lim('Arbeit', 'Pro', 88, 35, null)];
     const f = settings.accountFilter;
-    const tagged = data.entries.map((e, i) => ({ ...e, account: i % 3 === 0 ? 'Arbeit' : 'Privat' }));
+    // Ein Teil der Demo-Nutzung stammt aus anderen Werkzeugen
+    const other = (e: UsageEntry, account: string, model: string) => ({ ...e, account, model, cost: costFor(model, { input: e.input, output: e.output, cacheRead: e.cacheRead, cacheWrite5m: 0, cacheWrite1h: 0 }) });
+    const tagged = data.entries.map((e, i) =>
+      i % 5 === 1 ? other(e, 'Codex', 'gpt-6.2-sol') : i % 9 === 2 ? other(e, 'Gemini CLI', 'gemini-3.5-flash') : i % 13 === 3 ? other(e, 'Cursor', 'gpt-6.1-terra') : { ...e, account: i % 3 === 0 ? 'Arbeit' : 'Privat' });
     const pick = <T extends { account?: string }>(l: T[]) => (f ? l.filter((e) => e.account === f) : l);
     return {
     limits: f ? allLimits.filter((l) => l.account === f) : allLimits,
-    accountNames: ['Privat', 'Arbeit'],
+    accountNames: ['Privat', 'Arbeit', 'Codex', 'Gemini CLI', 'Cursor'],
     accountKeys: settings.accounts.map((a) => ({ id: a.id, name: a.name, keyConfigured: a.api, statusline: a.subscription })),
     money: mon.money,
     moneyNow: mon.moneyNow,
@@ -87,6 +94,12 @@ function demoBridge(): TrackerApi {
       ? { configured: true, fetchedAt: now - 600_000, error: null, loading: false, ...buildApiSnapshot(data.entries.map((e) => ({ ...e, cost: e.cost * 1.7 })), settings.range, now, mon.opts) }
       : { configured: false, fetchedAt: null, error: null, loading: false, ...buildApiSnapshot([], settings.range, now) },
     review,
+    providers: {
+      codex: { enabled: settings.tools.codex, sessions: settings.tools.codex ? 84 : 0 },
+      gemini: { enabled: settings.tools.gemini, sessions: settings.tools.gemini ? 23 : 0 },
+      openai: { keyConfigured: withApi, error: null, fetchedAt: withApi ? now - 600_000 : null },
+      cursor: { keyConfigured: true, error: null, fetchedAt: now - 1_200_000, email: settings.cursorEmail },
+    },
     update: location.search.includes('update')
       ? { ...EMPTY_UPDATE, available: '0.6.0', url: 'https://github.com/christian-hnl/ai-usage-analytics/releases/latest', checkedAt: now, ready: location.search.includes('win'), automatic: location.search.includes('win') }
       : { ...EMPTY_UPDATE, checkedAt: now },
@@ -105,6 +118,7 @@ function demoBridge(): TrackerApi {
       return make();
     },
     setAccountKey: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),
+    setProviderKey: async () => ({ ok: true, error: null }),
     setStatusline: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),
     syncLogin: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),
     setReviewKey: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),

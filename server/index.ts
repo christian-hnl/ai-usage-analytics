@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { updateFx, type FxTable } from '../src/core/fx';
 import { createApp } from './app';
+import { reviewViaClaudeCode } from '../src/core/claude-code';
 import { Store } from './store';
 
 const password = process.env.APP_PASSWORD ?? '';
@@ -20,7 +21,18 @@ if (proxySecret && proxySecret.length < 32) {
   console.error('PROXY_AUTH_SECRET ist kürzer als 32 Zeichen.');
   process.exit(1);
 }
-const app = createApp(store, { password, secureCookies: process.env.INSECURE_COOKIES !== '1', proxySecret });
+// KI-Review über Claude Code (nur wenn ausdrücklich eingeschaltet). Das Abo-Token aus `claude setup-token`
+// steht in CLAUDE_CODE_OAUTH_TOKEN und wird nur an Claude Code weitergereicht.
+const reviewOn = process.env.REVIEW_VIA_CLAUDE === '1';
+if (reviewOn && !process.env.CLAUDE_CODE_OAUTH_TOKEN) console.warn('REVIEW_VIA_CLAUDE=1, aber CLAUDE_CODE_OAUTH_TOKEN fehlt. Claude Code braucht dann einen eigenen Login im Container.');
+const review = reviewOn
+  ? {
+      perDay: Math.max(1, Math.min(100, Number(process.env.REVIEW_PER_DAY ?? 10) || 10)),
+      run: (prompts: string[]) => reviewViaClaudeCode(prompts, { bin: process.env.CLAUDE_BIN || null, model: process.env.REVIEW_MODEL || 'opus' }),
+    }
+  : undefined;
+const app = createApp(store, { password, secureCookies: process.env.INSECURE_COOKIES !== '1', proxySecret, review });
+if (review) console.log(`KI-Review über Claude Code ist eingeschaltet (höchstens ${review.perDay} am Tag).`);
 
 const webRoot = process.env.WEB_ROOT ?? 'dist-web';
 app.use('/*', serveStatic({ root: webRoot }));

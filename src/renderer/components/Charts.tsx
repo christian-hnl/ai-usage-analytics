@@ -8,6 +8,8 @@ export const FAMILIES: { key: ModelFamily; label: string }[] = [
   { key: 'sonnet', label: 'Sonnet' },
   { key: 'haiku', label: 'Haiku' },
   { key: 'fable', label: 'Fable' },
+  { key: 'gpt', label: 'GPT' },
+  { key: 'gemini', label: 'Gemini' },
   { key: 'other', label: 'Andere' },
 ];
 export const familyColor = (f: ModelFamily) => `var(--s-${f})`;
