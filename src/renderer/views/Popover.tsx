@@ -5,6 +5,7 @@ import type { AppState } from '../../core/types';
 import { bridge, isDemo } from '../bridge';
 import { Meter, Sparkline } from '../components/Charts';
 import { Bulb, Expand, Logo, Power, Refresh } from '../components/Icons';
+import { UpdateBanner } from '../components/Update';
 
 export function Popover({ state }: { state: AppState }) {
   const { local, api, settings } = state;
@@ -36,6 +37,7 @@ export function Popover({ state }: { state: AppState }) {
           </div>
         ) : (
           <>
+            <UpdateBanner update={state.update} compact />
             {isDemo && <div className="demo-banner">Vorschau mit Demo-Daten</div>}
             <div className="pop-hero">
               <div>

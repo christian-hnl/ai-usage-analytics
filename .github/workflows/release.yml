@@ -72,6 +72,8 @@ jobs:
           path: |
             release/*.dmg
             release/*.exe
+            release/*.blockmap
+            release/latest*.yml
           if-no-files-found: error
 
   # Bei einem Tag (z. B. v0.4.0) oder manuell mit "release" landen die Installer als GitHub-Release zum Herunterladen.

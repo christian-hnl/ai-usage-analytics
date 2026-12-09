@@ -23,6 +23,8 @@ Die Oberfläche ist auf Deutsch.
 2. macOS: die App in den Programme-Ordner ziehen. Beim ersten Start blockiert macOS sie, weil sie nicht von Apple notarisiert ist: **Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen** (oder im Terminal `xattr -cr "/Applications/AI Usage Analytics.app"`).
 3. Windows: SmartScreen meldet „Unbekannter Herausgeber“: **Weitere Informationen → Trotzdem ausführen**.
 
+**Updates:** Die App prüft alle 6 Stunden, ob es auf GitHub eine neue Version gibt (Einstellungen → App → Jetzt prüfen). Unter Windows lädt sie das Update im Hintergrund und installiert es nach „Neu starten“ oder beim nächsten Beenden. Unter macOS zeigt sie einen Hinweis mit Download-Link, denn automatische Updates erlaubt macOS nur für Apps mit Apple-Entwickler-Signatur. Automatische Updates gibt es ab Version 0.6.0, ältere Versionen einmal von Hand aktualisieren.
+
 Die App braucht kein Konto: Sie liest die lokalen Claude-Code-Logs. API-Key, Abo-Limits und Sync sind optional und werden in den Einstellungen eingerichtet. Selbst bauen geht auch, siehe [Installer bauen](#installer-bauen).
 
 ## Konten, Abo-Limits und Kurse

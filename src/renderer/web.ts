@@ -1,6 +1,7 @@
 import { buildApiSnapshot, buildSnapshot } from '../core/aggregate';
 import type { PromptReview, ReviewState } from '../core/review-types';
 import { moneyState } from '../core/money';
+import { EMPTY_UPDATE } from '../core/update';
 import { entryFromRow, eventFromRow, type DeviceInfo, type EntryRow, type EventRow } from '../core/rows';
 import { DEFAULT_SETTINGS, type AppState, type SubscriptionLimits, type Settings, type UsageEntry, type UsageEvent } from '../core/types';
 import type { TrackerApi } from '../../electron/preload';
@@ -97,6 +98,7 @@ export function webBridge(): TrackerApi {
       sync: { configured: true, url: location.origin, device: null, lastSync: fetchedAt, error, remoteEntries: entries.length },
       api: { configured: false, fetchedAt: null, error: null, loading: false, ...buildApiSnapshot([], settings.range, now) },
       review: reviewState,
+      update: EMPTY_UPDATE,
       settings,
       platform: 'web',
       version: 'Web',
@@ -135,6 +137,8 @@ export function webBridge(): TrackerApi {
     openDashboard: async () => undefined,
     hidePopover: async () => undefined,
     quit: async () => undefined,
+    checkUpdate: async () => make(),
+    installUpdate: async () => undefined,
     openExternal: async (url) => void window.open(url, '_blank', 'noopener'),
     onState: (cb) => {
       listeners.add(cb);
