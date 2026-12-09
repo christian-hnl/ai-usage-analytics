@@ -137,6 +137,7 @@ Die lokale Auswertung läuft vollständig auf deinem Rechner. Die App baut nur i
 2. **Admin-Key eingetragen:** Nutzungs- und Kostendaten deiner Organisation werden von `api.anthropic.com` abgerufen.
 3. **KI-Review:** Nur wenn du einen API-Key einträgst **und** auf „Review starten“ klickst, geht eine Stichprobe deiner Prompts an `api.anthropic.com`. Vorher siehst du Anzahl, Kosten und auf Wunsch genau den Text. API-Schlüssel, Tokens, Passwörter und E-Mail-Adressen werden vorher geschwärzt. Gespeichert wird nur das Ergebnis.
 4. **Sync:** Nur wenn du einen eigenen Server einträgst, gehen Nutzungsdaten (ohne Prompt-Texte) dorthin.
+5. **Updates:** Alle 6 Stunden fragt die App bei `api.github.com` bzw. `github.com` nach der neuesten Version (ohne Daten von dir) und lädt unter Windows das Update von dort.
 
 Alle Keys werden über den System-Schlüsselbund verschlüsselt (Keychain bzw. DPAPI). Es gibt keine Telemetrie.
 
