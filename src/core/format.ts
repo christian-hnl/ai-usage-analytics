@@ -15,7 +15,7 @@ export function formatTokens(n: number): string {
   return String(Math.round(n));
 }
 
-const trim = (v: number) => (v >= 100 ? Math.round(v).toString() : v.toFixed(1).replace('.', ','));
+const trim = (v: number) => (v >= 100 ? Math.round(v).toString() : v.toFixed(1).replace(/\.0$/, '').replace('.', ','));
 
 export function formatPct(v: number): string {
   return `${Math.round(v * 100)} %`;

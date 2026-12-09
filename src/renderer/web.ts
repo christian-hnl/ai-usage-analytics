@@ -78,6 +78,10 @@ export function webBridge(): TrackerApi {
     }
   }
 
+  let serverVersion = 'Web';
+  void fetch('/api/health').then((r) => r.json()).then((h: { version?: string; commit?: string }) => {
+    if (h.version) { serverVersion = `${h.version}${h.commit ? ` (${h.commit})` : ''}`; emit(); }
+  }).catch(() => undefined);
   const make = (): AppState => {
     const now = Date.now();
     const reviewState: ReviewState = { keyConfigured: false, via: 'api', ready: false, hint: null, estimate: null, preview: [], last: review, running: false, error: null };
@@ -102,7 +106,7 @@ export function webBridge(): TrackerApi {
       providers: { codex: { enabled: false, sessions: 0 }, gemini: { enabled: false, sessions: 0 }, openai: { keyConfigured: false, error: null, fetchedAt: null }, cursor: { keyConfigured: false, error: null, fetchedAt: null, email: null } },
       settings,
       platform: 'web',
-      version: 'Web',
+      version: serverVersion,
     };
   };
   const emit = () => {

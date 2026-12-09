@@ -55,7 +55,7 @@ export function AnalysisPage({ state, go }: { state: AppState; go: (p: string) =
       <PageHead title="Analyse" sub={`Wie effizient du Claude Code nutzt · ${local.range.label}`}>
         <RangePicker state={state} />
       </PageHead>
-      {!local.hasData ? <NoData /> : (
+      {!local.hasData ? <NoData state={state} /> : (
         <>
           <div className="card">
             <div className="card-body" style={{ display: 'flex', gap: 32, alignItems: 'center' }}>

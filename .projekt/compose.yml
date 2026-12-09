@@ -2,7 +2,10 @@
 name: claude-tracker
 services:
   app:
-    build: ..
+    build:
+      context: ..
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-}
     image: claude-tracker:aktuell
     container_name: ct-app
     restart: unless-stopped

@@ -127,9 +127,9 @@ export function SettingsPage({ state }: { state: AppState }) {
           </div>
         </Row>
         <div className="small" style={{ padding: '0 0 10px', color: state.review.ready ? 'var(--good)' : 'var(--text-2)' }}>
-          {s.reviewVia === 'local' && <>Nutzt das Claude Code auf diesem Rechner mit deinem Claude-Abo, ohne Extrakosten. Die App liest dabei keinen Login. </>}
-          {s.reviewVia === 'server' && <>Dein eigener Server führt das Review mit Claude Code über dein Abo aus. Einrichten: README, Abschnitt „KI-Review über den Server“. </>}
-          {state.review.hint}
+          {state.review.hint || (s.reviewVia === 'local'
+            ? 'Nutzt das Claude Code auf diesem Rechner mit deinem Claude-Abo, ohne Extrakosten. Die App liest dabei keinen Login.'
+            : s.reviewVia === 'server' ? 'Dein eigener Server führt das Review mit Claude Code über dein Abo aus. Einrichten: README, Abschnitt „KI-Review“.' : '')}
         </div>
         {s.reviewVia === 'api' && <>
           <div style={{ display: 'flex', gap: 8, padding: '4px 0 8px' }}>
@@ -147,7 +147,7 @@ export function SettingsPage({ state }: { state: AppState }) {
 
       <h2 className="section-label">Datenquellen</h2>
       <div className="card"><div className="card-body">
-        <Row title="Datenquellen" desc="Automatisch gefunden:">
+        <Row title="Claude-Code-Ordner" desc="Automatisch gefunden:">
           <span />
         </Row>
         <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>

@@ -58,7 +58,7 @@ export function RecapPage({ state }: { state: AppState }) {
       <PageHead title="Rückblick" sub={<>{local.range.label} · was du und die KI zusammen geschafft habt</>}>
         <RangePicker state={state} />
       </PageHead>
-      {!local.hasData ? <NoData /> : (
+      {!local.hasData ? <NoData state={state} /> : (
         <>
           <div className="grid-4">
             <Tile label="Prompts geschrieben" value={n(r.prompts)} sub={r.prompts ? <span className="faint">{n(r.promptChars)} Zeichen, Ø {n(r.promptChars / r.prompts)} pro Prompt</span> : undefined} />
@@ -70,7 +70,7 @@ export function RecapPage({ state }: { state: AppState }) {
           <div className="grid-2">
             <div className="card">
               <div className="card-head"><h3 className="card-title">Rekorde</h3></div>
-              <div className="card-body facts">
+              <div className="card-body recap-facts">
                 <Fact title="Längste Session" value={r.longestSession ? formatDuration(r.longestSession.ms) : '–'}
                   note={r.longestSession && <>{r.longestSession.project} · {formatDate(r.longestSession.start, { day: 'numeric', month: 'long' })}</>} />
                 <Fact title="Stärkster Tag" value={r.biggestDay ? formatMoney(r.biggestDay.cost, m) : '–'}
@@ -83,7 +83,7 @@ export function RecapPage({ state }: { state: AppState }) {
             </div>
             <div className="card">
               <div className="card-head"><h3 className="card-title">Zum Staunen</h3><span className="badge" title="Faustregeln der App: ein Roman ≈ 120.000 Tokens, eine Buchseite ≈ 500 Tokens.">Faustregel</span></div>
-              <div className="card-body facts">
+              <div className="card-body recap-facts">
                 <Fact title="Gelesen hat die KI" value={`≈ ${novels >= 10 ? n(novels) : novels.toFixed(1).replace('.', ',')} Romane`} note={`${formatTokens(r.tokens.read)} Tokens Kontext, Wiederholtes mitgezählt`} />
                 <Fact title="Geschrieben hat die KI" value={`≈ ${n(pages)} Buchseiten`} note={`${formatTokens(r.tokens.written)} Tokens Antworten und Code`} />
                 <Fact title="Lieblingsmodell" value={r.topModel ? prettyModel(r.topModel.model) : '–'} note={r.topModel && `${formatPct(r.topModel.share)} der Kosten`} />
