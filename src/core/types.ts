@@ -195,6 +195,7 @@ export interface Snapshot {
   maxBlockCost: number;
   efficiency: Efficiency;
   stats: Stats;
+  recap: import('./recap').Recap;
 }
 
 /** Ein Claude-Konto mit frei kombinierbaren Datenquellen. */

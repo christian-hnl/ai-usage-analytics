@@ -1,5 +1,5 @@
 import { costFor } from './pricing';
-import type { UsageEntry } from './types';
+import type { UsageEntry, UsageEvent } from './types';
 
 /** Kontoname, unter dem Codex-Einträge erscheinen (auch im Filter). */
 export const CODEX_ACCOUNT = 'Codex';
@@ -28,15 +28,16 @@ function baseName(p: string): string {
  * `input_tokens` mit ein, sie werden deshalb abgezogen und als Cache-Lesen geführt.
  * Prompt-Texte werden nicht gelesen.
  */
-export function parseCodex(text: string, fallbackSession = ''): UsageEntry[] {
+export function parseCodex(text: string, fallbackSession = ''): { entries: UsageEntry[]; events: UsageEvent[] } {
   const out: UsageEntry[] = [];
+  const events: UsageEvent[] = [];
   let session = fallbackSession;
   let project = 'Codex';
   let model = 'gpt-5';
   let lastTotal: number | null = null;
   for (const raw of text.split('\n')) {
     const line = raw.trim();
-    if (!line || (!line.includes('"session_meta"') && !line.includes('"turn_context"') && !line.includes('"token_count"'))) continue;
+    if (!line || !/"(session_meta|turn_context|token_count|user_message|function_call|custom_tool_call)"/.test(line)) continue;
     let rec: { timestamp?: string; type?: string; payload?: Record<string, unknown> };
     try {
       rec = JSON.parse(line);
@@ -54,6 +55,16 @@ export function parseCodex(text: string, fallbackSession = ''): UsageEntry[] {
     }
     if (rec.type === 'turn_context') {
       if (typeof p.model === 'string' && p.model) model = p.model;
+      continue;
+    }
+    const at = rec.timestamp ? Date.parse(rec.timestamp) : NaN;
+    // Prompts und Tool-Aufrufe nur zählen (Länge bzw. Name), der Text wird nicht gespeichert
+    if (rec.type === 'event_msg' && p.type === 'user_message' && Number.isFinite(at)) {
+      events.push({ ts: at, sessionId: session, project, kind: 'prompt', len: typeof p.message === 'string' ? p.message.length : 0, account: CODEX_ACCOUNT });
+      continue;
+    }
+    if (rec.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call') && Number.isFinite(at)) {
+      events.push({ ts: at, sessionId: session, project, kind: 'toolCall', name: typeof p.name === 'string' ? p.name.slice(0, 60) : 'tool', account: CODEX_ACCOUNT });
       continue;
     }
     if (rec.type !== 'event_msg' || p.type !== 'token_count') continue;
@@ -78,5 +89,5 @@ export function parseCodex(text: string, fallbackSession = ''): UsageEntry[] {
       account: CODEX_ACCOUNT,
     });
   }
-  return out;
+  return { entries: out, events };
 }

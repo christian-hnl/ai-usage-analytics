@@ -30,20 +30,24 @@ describe('Codex', () => {
   ].join('\n');
 
   it('zählt jede Antwort einmal, gecachte Tokens getrennt', () => {
-    const e = parseCodex(rollout, 'datei');
+    const e = parseCodex(rollout, 'datei').entries;
     expect(e).toHaveLength(2);
     expect(e[0]).toMatchObject({ model: 'gpt-6.2-sol', project: 'shop', sessionId: 'root-1', input: 2_000, cacheRead: 8_000, output: 500, account: 'Codex' });
     // 2000 × 2 $ + 8000 × 0,10 $ + 500 × 10 $ pro Mio.
     expect(e[0]!.cost).toBeCloseTo((2_000 * 2 + 8_000 * 0.1 + 500 * 10) / 1e6, 10);
   });
 
-  it('liest keine Prompt-Texte', () => {
-    expect(JSON.stringify(parseCodex(rollout))).not.toContain('geheim');
+  it('zählt Prompts und Tools, liest aber keine Texte', () => {
+    const withPrompt = rollout + '\n' + L({ timestamp: '2026-12-01T10:00:01.500Z', type: 'event_msg', payload: { type: 'user_message', message: 'geheimer Text' } })
+      + '\n' + L({ timestamp: '2026-12-01T10:00:03.000Z', type: 'response_item', payload: { type: 'function_call', name: 'shell', arguments: '{"cmd":"geheim"}' } });
+    const r = parseCodex(withPrompt);
+    expect(r.events.map((e) => [e.kind, e.len ?? e.name])).toEqual([['prompt', 13], ['toolCall', 'shell']]);
+    expect(JSON.stringify(r)).not.toContain('geheim');
   });
 
   it('kopierte Ereignisse einer Abzweigung haben dieselbe ID', () => {
     const fork = rollout.replace('"id":"thread-1"', '"id":"thread-2","forked_from_id":"thread-1"');
-    expect(parseCodex(fork).map(entryId)).toEqual(parseCodex(rollout).map(entryId));
+    expect(parseCodex(fork).entries.map(entryId)).toEqual(parseCodex(rollout).entries.map(entryId));
   });
 });
 
@@ -59,7 +63,8 @@ describe('Gemini CLI', () => {
       L({ $rewindTo: 'u1' }),
       L(msg('g2', '2026-12-01T09:05:00Z', { input: 3000, output: 300, cached: 2000, total: 3300 })),
     ].join('\n');
-    const e = parseGemini(text, 'shop');
+    const { entries: e, events } = parseGemini(text, 'shop');
+    expect(events.filter((x) => x.kind === 'prompt')).toEqual([expect.objectContaining({ kind: 'prompt', len: 6, sessionId: 's-1' })]);
     expect(e).toHaveLength(2);
     expect(e[0]).toMatchObject({ sessionId: 's-1', project: 'shop', input: 620, cacheRead: 400, output: 250, account: 'Gemini CLI' });
     expect(JSON.stringify(e)).not.toContain('geheim');
@@ -67,7 +72,7 @@ describe('Gemini CLI', () => {
 
   it('liest auch das alte JSON-Format', () => {
     const text = L({ sessionId: 's-2', projectHash: 'x', startTime: '', lastUpdated: '', messages: [msg('a', '2026-11-01T08:00:00Z', { input: 500, output: 50, cached: 0, total: 550 })] });
-    expect(parseGemini(text, 'p')).toHaveLength(1);
+    expect(parseGemini(text, 'p').entries).toHaveLength(1);
   });
 
   it('benennt Hash-Ordner lesbar', () => {

@@ -1,6 +1,7 @@
 import { fxLookup, latestRate, type FxTable } from './fx';
 import { analyze } from './analysis';
 import { familyOf } from './pricing';
+import { buildRecap } from './recap';
 import { bucketStart, granularityFor, nextBucket, resolveRange, startOfDay } from './range';
 import { computeStats } from './stats';
 import type {
@@ -208,6 +209,7 @@ export function buildSnapshot(
     maxBlockCost: allBlocks.reduce((m, b) => (b.active ? m : Math.max(m, b.totals.cost)), 0),
     efficiency: analyze(inRange, evInRange, sess, unitPerUsd(money)),
     stats: computeStats(all, allEvents, sel, range, now, sess, firstTs),
+    recap: buildRecap(inRange, evInRange, range.end, now),
   };
 }
 

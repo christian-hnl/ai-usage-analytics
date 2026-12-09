@@ -202,6 +202,10 @@ function ownEntries(): UsageEntry[] {
   if (!tools.entries.length && !cursorEntries.length) return store.entries;
   return [...store.entries, ...tools.entries, ...cursorEntries].sort((a, b) => a.ts - b.ts);
 }
+function ownEvents(): UsageEvent[] {
+  if (!tools.events.length) return store.events;
+  return [...store.events, ...tools.events].sort((a, b) => a.ts - b.ts);
+}
 
 /** Ansicht auf ein Konto beschränken. */
 function byAccount<T extends { account?: string }>(list: T[]): T[] {
@@ -258,7 +262,8 @@ function rebuildLocal() {
   // Gleiche Einträge auf mehreren Geräten (z. B. geteilter Claude-Ordner) zählen nur einmal
   const own = ownEntries();
   const entries = byAccount(remote ? mergeUnique(own, sync.remoteEntries, entryId).sort((a, b) => a.ts - b.ts) : own);
-  const events = byAccount(remote ? mergeUnique(store.events, sync.remoteEvents, eventId).sort((a, b) => a.ts - b.ts) : store.events);
+  const ownEv = ownEvents();
+  const events = byAccount(remote ? mergeUnique(ownEv, sync.remoteEvents, eventId).sort((a, b) => a.ts - b.ts) : ownEv);
   const extra = [
     ...(tools.found.codex ? toolRoots('codex').slice(0, 1) : []),
     ...(tools.found.gemini ? toolRoots('gemini') : []),
@@ -289,7 +294,7 @@ async function refreshFx(force = false) {
 
 async function runSync() {
   if (!sync.configured) return;
-  const changed = await sync.run(ownEntries(), store.events);
+  const changed = await sync.run(ownEntries(), ownEvents());
   if (changed) rebuildLocal();
   broadcast();
 }
