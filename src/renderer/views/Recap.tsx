@@ -58,7 +58,7 @@ export function RecapPage({ state }: { state: AppState }) {
       <PageHead title="Rückblick" sub={<>{local.range.label} · was du und die KI zusammen geschafft habt</>}>
         <RangePicker state={state} />
       </PageHead>
-      {!local.hasData ? <NoData /> : (
+      {!local.hasData ? <NoData state={state} /> : (
         <>
           <div className="grid-4">
             <Tile label="Prompts geschrieben" value={n(r.prompts)} sub={r.prompts ? <span className="faint">{n(r.promptChars)} Zeichen, Ø {n(r.promptChars / r.prompts)} pro Prompt</span> : undefined} />

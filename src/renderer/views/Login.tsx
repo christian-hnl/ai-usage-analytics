@@ -20,8 +20,8 @@ export function Login({ onDone }: { onDone: () => void }) {
   return (
     <div className="login">
       <form className="card login-card" onSubmit={(e) => void submit(e)}>
-        <div className="brand" style={{ padding: 0, marginBottom: 4 }}><Logo size={22} /> AI Usage Analytics</div>
-        <p className="muted" style={{ margin: '0 0 18px' }}>Melde dich an, um deine Claude-Nutzung zu sehen.</p>
+        <div className="brand" style={{ padding: 0, marginBottom: 8 }}><Logo size={22} /> AI Usage Analytics</div>
+        <p className="muted" style={{ margin: '0 0 18px' }}>Melde dich an, um deine KI-Nutzung zu sehen.</p>
         <label className="label" htmlFor="pw">Passwort</label>
         <input id="pw" className="input" type="password" autoFocus autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} style={{ width: '100%', margin: '6px 0 14px' }} />
         {error && <div className="small" style={{ color: 'var(--warn)', marginBottom: 12 }}>{error}</div>}

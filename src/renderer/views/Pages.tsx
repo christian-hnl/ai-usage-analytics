@@ -39,7 +39,18 @@ export function NoData({ state, go }: { state?: AppState; go?: (p: string) => vo
       <div className="card empty">
         <Logo size={32} />
         <h3>Noch keine Daten</h3>
-        <p>{isWeb ? 'Sobald sich eine Desktop-App verbindet und synchronisiert, erscheinen hier ihre Daten.' : 'Sobald du Claude Code, Codex oder Gemini CLI verwendest, erscheinen hier deine Kosten und Tokens.'}</p>
+        {isWeb && state && state.local.sources.length === 0 ? (
+          <>
+            <p>Noch ist kein Gerät verbunden. So kommen deine Daten hierher:</p>
+            <ol className="small" style={{ textAlign: 'left', margin: '4px auto 0', maxWidth: 440, lineHeight: 1.7, color: 'var(--text-2)' }}>
+              <li>Die Desktop-App auf deinem Rechner installieren (<a href="https://github.com/christian-hnl/ai-usage-analytics/releases/latest" target="_blank" rel="noreferrer">Download</a>).</li>
+              <li>In der App unter Einstellungen → Synchronisieren diese Adresse eintragen: <code>{location.origin}</code></li>
+              <li>„Im Browser verbinden“ klicken und hier bestätigen.</li>
+            </ol>
+          </>
+        ) : (
+          <p>{isWeb ? 'Sobald eine verbundene Desktop-App synchronisiert, erscheinen hier ihre Daten.' : 'Sobald du Claude Code, Codex oder Gemini CLI verwendest, erscheinen hier deine Kosten und Tokens.'}</p>
+        )}
       </div>
     );
   }
@@ -199,7 +210,7 @@ export function ProjectsPage({ state }: { state: AppState }) {
   return (
     <div className="page">
       <PageHead title="Projekte" sub={`Nach Arbeitsordner · ${local.range.label}`}><RangePicker state={state} /></PageHead>
-      {!local.hasData ? <NoData /> : (
+      {!local.hasData ? <NoData state={state} /> : (
         <div className="card"><div className="card-body">
           <GroupTable
             rows={local.projects}
@@ -218,7 +229,7 @@ export function SessionsPage({ state }: { state: AppState }) {
   return (
     <div className="page">
       <PageHead title="Sessions" sub={`Einzelne Unterhaltungen mit Claude Code, neueste zuerst · ${local.range.label}`}><RangePicker state={state} /></PageHead>
-      {!local.hasData ? <NoData /> : (
+      {!local.hasData ? <NoData state={state} /> : (
         <div className="card"><div className="card-body">
           <table className="list">
             <thead>

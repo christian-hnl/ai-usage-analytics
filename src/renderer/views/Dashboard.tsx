@@ -42,10 +42,12 @@ export function Dashboard({ state }: { state: AppState }) {
         <div className="foot">
           {isWeb ? (
             <>
-              Synchronisiert von {state.local.sources.length} {state.local.sources.length === 1 ? 'Gerät' : 'Geräten'}
-              {state.sync.lastSync && <><br />aktualisiert {relativeTime(state.sync.lastSync)}</>}
+              {state.local.sources.length === 0
+                ? 'Noch kein Gerät verbunden'
+                : <>Synchronisiert von {state.local.sources.length} {state.local.sources.length === 1 ? 'Gerät' : 'Geräten'}
+                  {state.sync.lastSync && <><br />aktualisiert {relativeTime(state.sync.lastSync)}</>}</>}
               {state.sync.error && <><br /><span style={{ color: 'var(--warn)' }}>{state.sync.error}</span></>}
-              <br />
+              <div style={{ marginTop: 4 }}>Version {state.version}</div>
               <button className="btn ghost" style={{ marginTop: 8, marginLeft: -10 }} onClick={() => void webAuth.logout()}>Abmelden</button>
             </>
           ) : (

@@ -39,7 +39,7 @@ export function StatsPage({ state }: { state: AppState }) {
       <PageHead title="Statistik" sub={<>{local.range.label}{since && <> · Daten seit {since}</>} · je Balken ein {unit}</>}>
         <RangePicker state={state} />
       </PageHead>
-      {!local.hasData ? <NoData /> : (
+      {!local.hasData ? <NoData state={state} /> : (
         <>
           <div className="grid-4">
             <Kpi label="Kosten" value={formatMoney(st.current.cost, m)} delta={<Delta cur={st.current.cost} prev={prev?.cost} />} />
