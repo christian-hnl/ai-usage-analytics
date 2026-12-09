@@ -131,6 +131,9 @@ export function SettingsPage({ state }: { state: AppState }) {
         {rkeyMsg && <div className="small" style={{ color: rkeyMsg.ok ? 'var(--good)' : 'var(--warn)' }}>{rkeyMsg.text}</div>}
       </div></div>
 
+      <h2 className="section-label">Weitere Anbieter</h2>
+      <ProvidersCard state={state} />
+
       <h2 className="section-label">Datenquellen</h2>
       <div className="card"><div className="card-body">
         <Row title="Datenquellen" desc="Automatisch gefunden:">
@@ -149,8 +152,8 @@ export function SettingsPage({ state }: { state: AppState }) {
       </>}
 
       <p className="small faint" style={{ margin: 0 }}>
-        Kosten aus Claude Code sind ein API-Gegenwert nach Anthropic-Listenpreisen (Stand Nov. 2026). Mit einem Pro- oder Max-Abo zahlst du
-        diesen Betrag nicht, er zeigt aber, wie viel Wert du aus dem Abo ziehst.
+        Kosten aus Claude Code, Codex und Gemini CLI sind ein API-Gegenwert nach den Listenpreisen der Anbieter (Stand Dez. 2026). Mit einem Abo
+        zahlst du diesen Betrag nicht, er zeigt aber, wie viel Wert du daraus ziehst. Cursor und die API-Organisationen liefern echte Kosten.
       </p>
     </div>
   );
@@ -314,6 +317,80 @@ function AccountRow({ account: a, index, keyConfigured, statusline, onChange, on
         </div>
       )}
       {msg && <div className="small" style={{ color: msg.ok ? 'var(--good)' : 'var(--warn)', marginTop: 6 }}>{msg.text}</div>}
+    </div>
+  );
+}
+
+/** Codex, Gemini CLI (lokal) sowie OpenAI und Cursor (Organisations-APIs). */
+function ProvidersCard({ state }: { state: AppState }) {
+  const p = state.providers;
+  const s = state.settings;
+  const found = (n: number, on: boolean) => (!on ? <span className="badge">aus</span> : n ? <span className="badge good">{n} Sitzungen</span> : <span className="badge">nichts gefunden</span>);
+  return (
+    <div className="card"><div className="card-body">
+      <Row title="Codex (OpenAI)" desc={<>Liest die Sitzungen in <span className="code">~/.codex/sessions</span>. Kosten als API-Gegenwert nach OpenAI-Listenpreisen. Mit ChatGPT-Abo zahlst du sie nicht.</>}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {found(p.codex.sessions, p.codex.enabled)}
+          <Toggle label="Codex auswerten" checked={s.tools.codex} onChange={(v) => void bridge.setSettings({ tools: { ...s.tools, codex: v } })} />
+        </div>
+      </Row>
+      <Row title="Gemini CLI (Google)" desc={<>Liest die Sitzungen in <span className="code">~/.gemini/tmp</span>. Kosten als API-Gegenwert nach Gemini-Listenpreisen. Im kostenlosen Kontingent zahlst du sie nicht.</>}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {found(p.gemini.sessions, p.gemini.enabled)}
+          <Toggle label="Gemini CLI auswerten" checked={s.tools.gemini} onChange={(v) => void bridge.setSettings({ tools: { ...s.tools, gemini: v } })} />
+        </div>
+      </Row>
+      <KeyRow provider="openai" title="OpenAI-Organisation"
+        desc={<>Admin-Key (<span className="code">sk-admin-…</span>) aus den Organisations-Einstellungen. Holt echte Kosten und Tokens und zeigt sie unter API-Organisation, getrennt von Codex, damit nichts doppelt zählt.</>}
+        placeholder="sk-admin-…" state={p.openai} />
+      <KeyRow provider="cursor" title="Cursor-Team"
+        desc={<>Admin-API-Key aus dem Cursor-Dashboard (nur Team- und Business-Konten). Holt die tatsächlich berechneten Kosten, stündlich.</>}
+        placeholder="key_…" state={p.cursor}>
+        {p.cursor.keyConfigured && <CursorEmail email={s.cursorEmail} />}
+      </KeyRow>
+    </div></div>
+  );
+}
+
+function KeyRow({ provider, title, desc, placeholder, state: st, children }: {
+  provider: 'openai' | 'cursor'; title: string; desc: ReactNode; placeholder: string;
+  state: { keyConfigured: boolean; error: string | null; fetchedAt: number | null }; children?: ReactNode;
+}) {
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  async function save(k: string | null) {
+    setBusy(true);
+    const r = await bridge.setProviderKey(provider, k);
+    setBusy(false);
+    if (r.ok) setKey('');
+    setMsg(r.ok ? { ok: true, text: k ? 'Gespeichert, die Daten werden geladen.' : 'Entfernt.' } : { ok: false, text: r.error ?? 'Unbekannter Fehler' });
+  }
+  const badge = !st.keyConfigured ? <span className="badge">nicht eingerichtet</span>
+    : st.error ? <span className="badge warn" title={st.error}>Fehler</span>
+    : <span className="badge good">{st.fetchedAt ? `geladen ${relativeTime(st.fetchedAt)}` : 'eingerichtet'}</span>;
+  return (
+    <>
+      <Row title={title} desc={desc}>{badge}</Row>
+      <div style={{ display: 'flex', gap: 8, padding: '4px 0 8px' }}>
+        <input className="input" type="password" style={{ flex: 1 }} placeholder={st.keyConfigured ? 'Neuen Key eintragen, um ihn zu ersetzen' : placeholder}
+          value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} aria-label={`${title}: Key`} />
+        <button className="btn primary" disabled={!key.trim() || busy} onClick={() => void save(key)}>{busy ? 'Prüfe …' : 'Speichern'}</button>
+        {st.keyConfigured && <button className="btn" disabled={busy} onClick={() => void save(null)}>Entfernen</button>}
+      </div>
+      {children}
+      {(msg || st.error) && <div className="small" style={{ color: msg?.ok ? 'var(--good)' : 'var(--warn)', marginBottom: 8 }}>{msg?.text ?? st.error}</div>}
+    </>
+  );
+}
+
+function CursorEmail({ email }: { email: string | null }) {
+  const [v, setV] = useState(email ?? '');
+  return (
+    <div style={{ padding: '0 0 10px' }}>
+      <div className="small muted" style={{ marginBottom: 6 }}>Nur meine Nutzung (E-Mail im Cursor-Team, leer = ganzes Team). Bleibt auf diesem Rechner.</div>
+      <input className="input" type="email" style={{ width: '100%' }} placeholder="du@beispiel.de" value={v}
+        onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() !== (email ?? '') && void bridge.setSettings({ cursorEmail: v.trim() || null })} aria-label="Cursor: E-Mail" />
     </div>
   );
 }

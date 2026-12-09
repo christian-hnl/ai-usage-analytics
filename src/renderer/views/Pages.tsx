@@ -39,7 +39,7 @@ export function NoData({ state, go }: { state?: AppState; go?: (p: string) => vo
       <div className="card empty">
         <Logo size={32} />
         <h3>Noch keine Daten</h3>
-        <p>{isWeb ? 'Sobald sich eine Desktop-App verbindet und synchronisiert, erscheinen hier ihre Daten.' : 'Sobald du Claude Code verwendest, erscheinen hier deine Kosten und Tokens.'}</p>
+        <p>{isWeb ? 'Sobald sich eine Desktop-App verbindet und synchronisiert, erscheinen hier ihre Daten.' : 'Sobald du Claude Code, Codex oder Gemini CLI verwendest, erscheinen hier deine Kosten und Tokens.'}</p>
       </div>
     );
   }
@@ -50,12 +50,12 @@ export function NoData({ state, go }: { state?: AppState; go?: (p: string) => vo
       <Logo size={64} />
       <div>
         <h2>Willkommen bei AI Usage Analytics</h2>
-        <p>Die App liest die Daten, die Claude Code ohnehin auf deinem Rechner speichert. Es gibt kein Konto und keine Anmeldung. Drei Schritte, die meisten optional:</p>
+        <p>Die App liest die Daten, die Claude Code, Codex und Gemini CLI ohnehin auf deinem Rechner speichern. Es gibt kein Konto und keine Anmeldung. Drei Schritte, die meisten optional:</p>
         <div className="steps">
           <div className="step">
             <div>
-              <h4>Claude Code einmal benutzen</h4>
-              <p>Gesucht wird in <span className="code">~/.claude/projects</span>. Liegen deine Daten woanders, trag den Ordner unter Einstellungen ein.</p>
+              <h4>Claude Code, Codex oder Gemini CLI benutzen</h4>
+              <p>Gesucht wird in <span className="code">~/.claude/projects</span>, <span className="code">~/.codex</span> und <span className="code">~/.gemini</span>. Liegen deine Daten woanders, trag den Ordner unter Einstellungen ein.</p>
             </div>
             <button className="btn" onClick={() => go('settings')}>Ordner wählen</button>
           </div>
@@ -254,16 +254,16 @@ export function ApiPage({ state, go }: { state: AppState; go: (p: string) => voi
   const { api, money: m } = state;
   return (
     <div className="page">
-      <PageHead title="API-Organisation" sub="Nutzung und tatsächliche Kosten deiner Anthropic-Organisation laut Usage-and-Cost-API">
+      <PageHead title="API-Organisation" sub="Tatsächliche Kosten deiner Anthropic- und OpenAI-Organisation laut deren Nutzungs-APIs">
         {api.configured && <RangePicker state={state} />}
       </PageHead>
       {!api.configured ? (
         <div className="card empty">
           <Cloud size={32} />
-          <h3>Optional: Anthropic-API verbinden</h3>
+          <h3>Optional: API-Organisation verbinden</h3>
           <p style={{ maxWidth: 520, margin: '0 auto 16px' }}>
-            Wenn du Claude über die API abrechnest, kann die App deine echten Kosten pro Tag und Modell abrufen. Dafür brauchst du einen
-            Admin-API-Key aus der Claude Console. Er wird verschlüsselt im Schlüsselbund deines Systems gespeichert.
+            Wenn du über die API abrechnest, kann die App deine echten Kosten pro Tag und Modell abrufen. Dafür brauchst du einen
+            Admin-Key aus der Claude Console bzw. von OpenAI. Er wird verschlüsselt im Schlüsselbund deines Systems gespeichert.
           </p>
           <button className="btn primary" onClick={() => go('settings')}>Admin-Key eintragen</button>
         </div>

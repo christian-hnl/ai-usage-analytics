@@ -36,7 +36,7 @@ export function dayKey(ts: number): string {
 }
 const pad = (n: number) => String(n).padStart(2, '0');
 
-const emptyFamilies = (): Record<ModelFamily, number> => ({ opus: 0, sonnet: 0, haiku: 0, fable: 0, other: 0 });
+const emptyFamilies = (): Record<ModelFamily, number> => ({ opus: 0, sonnet: 0, haiku: 0, fable: 0, gpt: 0, gemini: 0, other: 0 });
 
 /** Teilt [start, end) in Tage, Wochen oder Monate und summiert Kosten und Tokens. */
 export function bucketize(entries: UsageEntry[], start: number, end: number, g: Granularity): DayBucket[] {

@@ -57,7 +57,7 @@ export interface TokenTotals {
   messages: number;
 }
 
-export type ModelFamily = 'opus' | 'sonnet' | 'haiku' | 'fable' | 'other';
+export type ModelFamily = 'opus' | 'sonnet' | 'haiku' | 'fable' | 'gpt' | 'gemini' | 'other';
 
 export interface DayBucket {
   /** Beginn des Abschnitts als YYYY-MM-DD (lokale Zeit) */
@@ -246,6 +246,10 @@ export interface Settings {
   accounts: Account[];
   /** Ansicht auf ein Konto beschränken (Name), null = alle */
   accountFilter: string | null;
+  /** Lokale Sitzungen anderer Werkzeuge auswerten */
+  tools: { codex: boolean; gemini: boolean };
+  /** Cursor-Admin-API: nur Ereignisse dieser E-Mail (sonst ganzes Team) */
+  cursorEmail: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -260,7 +264,18 @@ export const DEFAULT_SETTINGS: Settings = {
   showRemote: true,
   accounts: [DEFAULT_ACCOUNT],
   accountFilter: null,
+  tools: { codex: true, gemini: true },
+  cursorEmail: null,
 };
+
+/** Andere Anbieter: lokale Werkzeuge und Organisations-APIs. */
+export interface ProviderState {
+  /** Gefundene Sitzungen je Werkzeug (0 = nichts gefunden oder aus) */
+  codex: { enabled: boolean; sessions: number };
+  gemini: { enabled: boolean; sessions: number };
+  openai: { keyConfigured: boolean; error: string | null; fetchedAt: number | null };
+  cursor: { keyConfigured: boolean; error: string | null; fetchedAt: number | null; email: string | null };
+}
 
 export interface ApiSnapshot {
   configured: boolean;
@@ -312,6 +327,7 @@ export interface AppState {
   api: ApiSnapshot;
   review: import('./review-types').ReviewState;
   update: import('./update').UpdateState;
+  providers: ProviderState;
   settings: Settings;
   platform: string;
   version: string;

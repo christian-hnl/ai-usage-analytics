@@ -33,7 +33,7 @@ export function Popover({ state }: { state: AppState }) {
           <div className="empty" style={{ padding: '32px 8px' }}>
             <Logo size={28} />
             <h3>Noch keine Nutzungsdaten</h3>
-            <p className="small">Sobald du Claude Code verwendest, erscheinen hier deine Kosten und Tokens. Gesucht wird in <span className="code">~/.claude/projects</span>.</p>
+            <p className="small">Sobald du Claude Code, Codex oder Gemini CLI verwendest, erscheinen hier deine Kosten und Tokens.</p>
           </div>
         ) : (
           <>
