@@ -1,6 +1,7 @@
 import {
   app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, Notification, screen, shell, Tray,
 } from 'electron';
+import { promises as fs, watch } from 'node:fs';
 import path from 'node:path';
 import { buildApiSnapshot, buildSnapshot, emptyApiSnapshot, firstTimestamp } from '../src/core/aggregate';
 import { formatMoney } from '../src/core/format';
@@ -11,7 +12,7 @@ import type { PromptReview, ReviewState } from '../src/core/review-types';
 import { DEFAULT_ACCOUNT, type Account, type ApiSnapshot, type AppState, type RangeSel, type Settings, type Snapshot, type SubscriptionLimits, type UsageEntry, type UsageEvent } from '../src/core/types';
 import { fetchApiUsage, testAdminKey } from './api';
 import { accountRoots, LogStore } from './logs';
-import { fetchLimits } from './limits';
+import { connect as connectStatusline, disconnect as disconnectStatusline, initStatusline, isConnected, readLimits, statuslineDir } from './statusline';
 import { estimate, runReview, sample, testApiKey } from './review';
 import { SyncClient } from './sync';
 import { loginViaBrowser } from './connect';
@@ -30,7 +31,8 @@ let settings: Settings;
 /** Admin-Keys je Konto-ID */
 const adminKeys = new Map<string, string>();
 let limits: SubscriptionLimits[] = [];
-const LIMITS_INTERVAL = 5 * 60_000;
+const statuslineOn = new Map<string, boolean>();
+const LIMITS_INTERVAL = 60_000;
 let apiKey: string | null = null;
 const store = new LogStore();
 const sync = new SyncClient();
@@ -197,7 +199,7 @@ function state(): AppState {
   return {
     limits: settings.accountFilter ? allLimits.filter((l) => l.account === settings.accountFilter) : allLimits,
     accountNames: accountNames(),
-    accountKeys: settings.accounts.map((a) => ({ id: a.id, name: a.name, keyConfigured: adminKeys.has(a.id) })),
+    accountKeys: settings.accounts.map((a) => ({ id: a.id, name: a.name, keyConfigured: adminKeys.has(a.id), statusline: statuslineOn.get(a.id) ?? false })),
     money: m.money, moneyNow: m.moneyNow, fxInfo: m.fxInfo, local, sync: sync.state(), api, review: reviewState(), settings, platform: process.platform, version: app.getVersion() };
 }
 
@@ -302,12 +304,29 @@ async function refreshApi() {
   broadcast();
 }
 
-/** Abo-Limits aller Konten mit Abo-Quelle (inoffizielle Schnittstelle). */
+/** Abo-Limits aller Konten mit Abo-Quelle, aus der Statuszeile von Claude Code. */
 async function refreshLimits() {
   const accs = settings.accounts.filter((a) => a.subscription);
-  limits = await Promise.all(accs.map((a) => fetchLimits(a)));
+  await Promise.all(settings.accounts.map(async (a) => statuslineOn.set(a.id, await isConnected(a))));
+  limits = await Promise.all(accs.map((a) => readLimits(a)));
   if (sync.configured) void sync.pushLimits(limits);
   broadcast();
+}
+
+/** Neue Werte aus Claude Code sofort anzeigen. */
+function watchStatusline() {
+  let timer: NodeJS.Timeout | null = null;
+  const dir = statuslineDir();
+  void fs.mkdir(dir, { recursive: true }).then(() => {
+    try {
+      watch(dir, () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => void refreshLimits(), 500);
+      });
+    } catch {
+      /* Intervall reicht dann */
+    }
+  });
 }
 
 /** Wie viele Tage die API abfragen soll (höchstens 365, mindestens 31). */
@@ -427,6 +446,18 @@ function registerIpc() {
       void refreshLimits();
       broadcast();
       dashboard?.show();
+      return { ok: true, error: null };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipcMain.handle('account:statusline', async (_e, id: string, on: boolean) => {
+    const a = settings.accounts.find((x) => x.id === id);
+    if (!a) return { ok: false, error: 'Konto nicht gefunden.' };
+    try {
+      if (on) await connectStatusline(a);
+      else await disconnectStatusline(a);
+      await refreshLimits();
       return { ok: true, error: null };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };

@@ -1,32 +1,35 @@
 import type { LimitWindow, SubscriptionLimits } from './types';
 
 /**
- * Abo-Limits (Pro/Max) über die Schnittstelle, die auch Claude Code für /usage nutzt.
- * INOFFIZIELL: Anthropic dokumentiert sie nicht, sie kann sich jederzeit ändern.
+ * Abo-Limits (Pro/Max/Ultra) aus der Statuszeile von Claude Code.
+ * Claude Code übergibt seiner Statuszeile offiziell `rate_limits` (dokumentiert unter
+ * https://code.claude.com/docs/en/statusline). Die App liest keinen Login und kein Token:
+ * Ein kleines Skript in der Statuszeile legt die Werte in einer Datei ab, die App liest nur diese.
  */
-export const LIMITS_URL = 'https://api.anthropic.com/api/oauth/usage';
-export const LIMITS_BETA = 'oauth-2025-04-20';
-
-function win(v: unknown): LimitWindow | null {
-  if (!v || typeof v !== 'object') return null;
-  const o = v as { utilization?: unknown; resets_at?: unknown };
-  if (typeof o.utilization !== 'number' || !Number.isFinite(o.utilization)) return null;
-  const reset = typeof o.resets_at === 'string' ? Date.parse(o.resets_at) : NaN;
-  return { pct: Math.max(0, Math.min(100, o.utilization)), resetsAt: Number.isFinite(reset) ? reset : null };
+export interface StatuslineDump {
+  /** Zeitpunkt, zu dem Claude Code die Werte geliefert hat (ms) */
+  at: number;
+  rate_limits?: unknown;
 }
 
-export function parseLimits(json: unknown, account: string, plan: string | null, now: number): SubscriptionLimits {
-  const o = (json ?? {}) as Record<string, unknown>;
-  return {
-    account,
-    plan,
-    fetchedAt: now,
-    fiveHour: win(o.five_hour),
-    sevenDay: win(o.seven_day),
-    sevenDayOpus: win(o.seven_day_opus),
-    sevenDaySonnet: win(o.seven_day_sonnet),
-    error: win(o.five_hour) || win(o.seven_day) ? null : 'Antwort ohne Limits (Schnittstelle geändert?)',
-  };
+function win(v: unknown, now: number): LimitWindow | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as { used_percentage?: unknown; resets_at?: unknown };
+  if (typeof o.used_percentage !== 'number' || !Number.isFinite(o.used_percentage)) return null;
+  const reset = typeof o.resets_at === 'number' && Number.isFinite(o.resets_at) ? o.resets_at * 1000 : null;
+  // Fenster schon abgelaufen: Claude Code hat seither nichts gemeldet, also neu bei 0 %
+  if (reset !== null && reset <= now) return { pct: 0, resetsAt: null };
+  return { pct: Math.max(0, Math.min(100, o.used_percentage)), resetsAt: reset };
+}
+
+export function parseStatusline(dump: StatuslineDump | null, account: string, now: number): SubscriptionLimits {
+  const base = { account, plan: null, fetchedAt: dump?.at ?? now, fiveHour: null, sevenDay: null, sevenDayOpus: null, sevenDaySonnet: null };
+  if (!dump) return { ...base, error: 'Noch keine Werte. Sie kommen mit der nächsten Antwort in Claude Code.' };
+  const r = (dump.rate_limits ?? {}) as Record<string, unknown>;
+  const fiveHour = win(r.five_hour, now);
+  const sevenDay = win(r.seven_day, now);
+  if (!fiveHour && !sevenDay) return { ...base, error: 'Claude Code meldet keine Abo-Limits (nur bei Pro, Max und Ultra).' };
+  return { ...base, fiveHour, sevenDay, error: null };
 }
 
 /** Prüft ein hochgeladenes Limits-Objekt (Server). */
@@ -49,15 +52,4 @@ export function cleanLimits(raw: unknown): SubscriptionLimits | null {
     sevenDaySonnet: w(o.sevenDaySonnet),
     error: typeof o.error === 'string' ? o.error.slice(0, 200) : null,
   };
-}
-
-/** Anzeigename des Abos aus subscriptionType / rateLimitTier. */
-export function planLabel(subscriptionType: unknown, tier: unknown): string | null {
-  const t = typeof subscriptionType === 'string' ? subscriptionType.toLowerCase() : '';
-  const r = typeof tier === 'string' ? tier.toLowerCase() : '';
-  if (t === 'max' || r.includes('max')) return r.includes('20x') ? 'Max 20×' : r.includes('5x') ? 'Max 5×' : 'Max';
-  if (t === 'pro') return 'Pro';
-  if (t === 'team') return 'Team';
-  if (t === 'enterprise') return 'Enterprise';
-  return t ? t[0]!.toUpperCase() + t.slice(1) : null;
 }

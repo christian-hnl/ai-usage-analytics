@@ -184,17 +184,20 @@ describe('Kurse und Preise zum Zeitpunkt der Nutzung', () => {
   });
 });
 
-import { parseLimits, planLabel } from '../src/core/limits';
+import { parseStatusline } from '../src/core/limits';
 
 describe('Abo-Limits', () => {
   it('liest die Antwort von /api/oauth/usage', () => {
-    const l = parseLimits({ five_hour: { utilization: 42.5, resets_at: '2026-12-09T18:00:00+00:00' }, seven_day: { utilization: 63, resets_at: null }, seven_day_opus: null }, 'Privat', 'Max', 1);
-    expect(l.fiveHour).toEqual({ pct: 42.5, resetsAt: Date.parse('2026-12-09T18:00:00Z') });
-    expect(l.sevenDay).toEqual({ pct: 63, resetsAt: null });
-    expect(l.sevenDayOpus).toBeNull();
+    const now = Date.UTC(2026, 11, 9, 12);
+    const at = now - 60_000;
+    const l = parseStatusline({ at, rate_limits: { five_hour: { used_percentage: 42.5, resets_at: now / 1000 + 3600 }, seven_day: { used_percentage: 63 } } }, 'Privat', now);
     expect(l.error).toBeNull();
-    expect(parseLimits({}, 'x', null, 1).error).toMatch(/ohne Limits/);
-    expect(planLabel('max', 'default_claude_max_20x')).toBe('Max 20×');
-    expect(planLabel('pro', null)).toBe('Pro');
+    expect(l.fiveHour).toEqual({ pct: 42.5, resetsAt: now + 3_600_000 });
+    expect(l.sevenDay).toEqual({ pct: 63, resetsAt: null });
+    expect(l.fetchedAt).toBe(at);
+    // abgelaufenes Fenster zählt wieder bei 0
+    expect(parseStatusline({ at, rate_limits: { five_hour: { used_percentage: 90, resets_at: now / 1000 - 1 } } }, 'x', now).fiveHour).toEqual({ pct: 0, resetsAt: null });
+    expect(parseStatusline({ at }, 'x', now).error).toMatch(/keine Abo-Limits/);
+    expect(parseStatusline(null, 'x', now).error).toMatch(/nächsten Antwort/);
   });
 });

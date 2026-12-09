@@ -6,6 +6,7 @@ const api = {
   refresh: (): Promise<AppState> => ipcRenderer.invoke('state:refresh'),
   setSettings: (patch: Partial<Settings>): Promise<AppState> => ipcRenderer.invoke('settings:set', patch),
   setAccountKey: (id: string, key: string | null): Promise<{ ok: boolean; error: string | null }> => ipcRenderer.invoke('account:key', id, key),
+  setStatusline: (id: string, on: boolean): Promise<{ ok: boolean; error: string | null }> => ipcRenderer.invoke('account:statusline', id, on),
   syncLogin: (url: string): Promise<{ ok: boolean; error: string | null }> => ipcRenderer.invoke('sync:login', url),
   setReviewKey: (key: string | null): Promise<{ ok: boolean; error: string | null }> => ipcRenderer.invoke('reviewkey:set', key),
   setSync: (url: string | null, token: string | null): Promise<{ ok: boolean; error: string | null }> => ipcRenderer.invoke('sync:set', url, token),

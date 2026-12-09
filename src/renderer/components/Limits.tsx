@@ -55,7 +55,7 @@ export function LimitsCard({ state }: { state: AppState }) {
     <div className="card">
       <div className="card-head">
         <h3 className="card-title">Abo-Limits</h3>
-        <span className="small faint" title="Anthropic dokumentiert diese Werte nicht offiziell; sie stammen aus derselben Quelle wie /usage in Claude Code.">Pro/Max · inoffizielle Quelle</span>
+        <span className="small faint" title="Claude Code gibt diese Werte offiziell an seine Statuszeile weiter.">Pro/Max · aus Claude Code</span>
       </div>
       <div className="card-body limits" style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(2, state.limits.length)}, minmax(0, 1fr))`, gap: 24 }}>
         {state.limits.map((l) => <AccountLimits key={`${l.account}-${l.device ?? ''}`} l={l} />)}
