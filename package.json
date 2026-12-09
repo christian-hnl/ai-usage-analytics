@@ -1,7 +1,7 @@
 {
   "name": "ai-usage-analytics",
   "productName": "AI Usage Analytics",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Menüleisten-App für macOS und Windows, die Nutzung, Kosten und Effizienz von KI-Coding-Tools (Claude Code, Codex, Gemini CLI, Cursor) auswertet.",
   "main": "dist-electron/main.cjs",
   "author": "AI Usage Analytics contributors",
