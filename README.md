@@ -1,0 +1,139 @@
+# Claude Usage Tracker
+
+Eine schlanke Menüleisten-App für **macOS** und **Windows**, die zeigt, wie viel du mit Claude verbrauchst und wie effizient du dabei arbeitest.
+
+- **Menüleiste / Infobereich:** Die heutigen Kosten stehen direkt neben dem Symbol (macOS). Ein Klick öffnet ein kompaktes Popover.
+- **Popover:** Kosten von heute im Vergleich zu gestern, ein Verlauf über 14 Tage, das aktuelle **5-Stunden-Fenster** mit Tempo und Prognose sowie Effizienz-Score und wichtigster Tipp.
+- **Dashboard:** Übersicht, Projekte, Sessions, API-Organisation und Einstellungen, dazu:
+  - **Statistik** mit frei wählbarem Zeitraum (Heute, 7, 30, 90 Tage, dieses Jahr, **seit Beginn** oder eigener Zeitraum): Kosten nach Modell, Tokens nach Art, Arbeitszeiten als Heatmap, Modelle, Tools mit Fehlerquote, Sessionlängen, Prompts und Steuerung, jeweils mit Vergleich zum Vorzeitraum.
+  - **Analyse**: 17 Prüfpunkte in sieben Bereichen (Kontext, Cache, Modellwahl, Prompts, Steuerung, Tools, Kostenverlauf), jeder mit Messwert, konkretem Verbesserungsvorschlag, geschätzter Ersparnis und Quelle. Jeder Punkt ist gekennzeichnet als *Empfehlung von Anthropic* oder *Faustregel dieser App*. Hintergrund in [docs/best-practices.md](docs/best-practices.md).
+  - **KI-Review (optional):** Auf Knopfdruck bewertet Claude eine Stichprobe von bis zu 30 deiner Prompts und zeigt Vorher-Nachher-Beispiele. Die Kosten (meist wenige Cent) stehen vor dem Senden da.
+- **Datenquellen:**
+  1. **Claude Code (lokal, automatisch):** liest die Transkripte unter `~/.claude/projects` und `~/.config/claude/projects` (bzw. `CLAUDE_CONFIG_DIR`). Dafür sind kein Konto und kein Key nötig, und es verlässt nichts deinen Rechner.
+  2. **Anthropic-API (optional):** echte Kosten und Tokens deiner Organisation über die [Usage and Cost Analytics API](https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api) mit einem Admin-API-Key. Der Key wird über den System-Schlüsselbund verschlüsselt (Keychain bzw. DPAPI).
+- **Extras:** Tagesbudget mit Mitteilung, Euro oder Dollar, Start beim Anmelden, helles und dunkles Design.
+
+Die Oberfläche ist auf Deutsch.
+
+## Installieren
+
+1. Unter [Releases](../../releases/latest) die passende Datei herunterladen: **`.dmg`** für macOS (Apple Silicon und Intel), **`.exe`** für Windows (x64 und ARM).
+2. macOS: die App in den Programme-Ordner ziehen. Beim ersten Start blockiert macOS sie, weil sie nicht von Apple notarisiert ist: **Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen** (oder im Terminal `xattr -cr "/Applications/Claude Usage Tracker.app"`).
+3. Windows: SmartScreen meldet „Unbekannter Herausgeber“: **Weitere Informationen → Trotzdem ausführen**.
+
+Die App braucht kein Konto: Sie liest die lokalen Claude-Code-Logs. API-Key, Abo-Limits und Sync sind optional und werden in den Einstellungen eingerichtet. Selbst bauen geht auch, siehe [Installer bauen](#installer-bauen).
+
+## Konten, Abo-Limits und Kurse
+
+- **Mehrere Claude-Konten:** Unter Einstellungen → Claude-Konten wählst du pro Konto frei, welche Quellen es nutzt: **Lokal** (Claude-Code-Logs, optional mit eigenem `CLAUDE_CONFIG_DIR`), **Abo** (5-Stunden- und Wochenlimits von Pro/Max) und **API** (Kosten der Organisation per Admin-Key). Oben rechts filterst du alle Ansichten auf ein Konto.
+- **Abo-Limits:** Sie kommen aus derselben Quelle, die Claude Code für `/usage` nutzt (`api.anthropic.com/api/oauth/usage`, mit deinem Claude-Code-Login aus dem Schlüsselbund bzw. `.credentials.json`). Die App liest den Login nur und erneuert ihn nie. **Inoffiziell:** Anthropic dokumentiert die Schnittstelle nicht, sie kann sich ändern. Unter macOS fragt das System beim ersten Mal, ob die App den Claude-Code-Eintrag im Schlüsselbund lesen darf.
+- **Kurse zum Zeitpunkt der Nutzung:** In Euro rechnet jeder Eintrag mit dem EZB-Referenzkurs seines Tages ([frankfurter.dev](https://frankfurter.dev)), nicht mit dem heutigen. An Wochenenden und Feiertagen gilt der letzte Kurs davor. Modellpreise haben ein Gültigkeitsdatum (`PRICE_HISTORY` in `src/core/pricing.ts`), damit spätere Preisänderungen alte Kosten nicht verändern.
+
+## Screenshots
+
+| Popover | Dashboard |
+| --- | --- |
+| ![Popover](docs/screenshots/popover.png) | ![Übersicht](docs/screenshots/overview.png) |
+| ![Popover dunkel](docs/screenshots/popover-dark.png) | ![Statistik](docs/screenshots/stats.png) |
+| ![Eigener Zeitraum](docs/screenshots/range.png) | ![Analyse](docs/screenshots/analysis.png) |
+
+## Was die Zahlen bedeuten
+
+| Kennzahl | Bedeutung |
+| --- | --- |
+| **Kosten (lokal)** | *API-Gegenwert*: was die Tokens zu Anthropic-Listenpreisen kosten würden (Stand Nov. 2026, `src/core/pricing.ts`). Mit Pro oder Max zahlst du das nicht, siehst aber, wie viel Wert du aus dem Abo ziehst. |
+| **5-Stunden-Fenster** | Pro und Max begrenzen die Nutzung in Fenstern von 5 Stunden. Die App bildet diese Fenster aus deinen Logs nach (Beginn = erste Anfrage, auf die volle Stunde abgerundet). Weil Anthropic die genauen Limits nicht veröffentlicht, vergleicht der Balken mit **deinem bisher teuersten Fenster**. |
+| **Cache-Quote** | Anteil des Kontexts, der aus dem Prompt-Cache gelesen wurde (kostet etwa 10 % des normalen Inputs). |
+| **Effizienz-Score** | Faustregel dieser App (keine offizielle Kennzahl): gewichteter Mittelwert der Bereiche Kontext 20 %, Cache 20 %, Modellwahl 15 %, Prompts 15 %, Steuerung 10 %, Tools 10 %, Kostenverlauf 10 %. Die Gewichte stehen in `src/core/analysis.ts`. |
+| **Prompt-Merkmale** | Werden lokal mit einfachen Mustern erkannt (Dateiverweis, eingefügtes Material, Korrektur, Ziel/Kriterium, sehr kurzer Auftrag). Gespeichert werden nur diese Merkmale und die Länge, nicht der Text. Abschaltbar in den Einstellungen. |
+| **API-Organisation** | Tatsächliche Kosten nach Rabatten und vor Guthaben, laut Anthropic. Die Daten kommen mit 4 bis 24 Stunden Verzögerung und sind nach UTC-Tagen gruppiert. Sie werden getrennt von den lokalen Daten gezeigt, damit nichts doppelt zählt. |
+
+## Entwicklung
+
+Voraussetzung: Node.js 22.
+
+```bash
+npm install
+npm run dev        # Vite + Electron mit Hot Reload
+npm test           # Unit-Tests (Parser, Preise, Auswertung, API-Abruf gegen einen Fake-Server)
+npm run typecheck
+```
+
+Ohne Electron lässt sich die Oberfläche auch im Browser mit Demo-Daten ansehen: `npx vite --config vite.config.mts`, dann `http://localhost:5173/#popover` oder `#dashboard`.
+
+### Aufbau
+
+```
+electron/        Hauptprozess: Tray, Fenster, IPC, Log-Scanner, Admin-API, Einstellungen
+src/core/        Reine Logik ohne Electron: Parser, Preise, Aggregation, Effizienz, Formatierung
+src/renderer/    React-Oberfläche (Popover + Dashboard), eigene SVG-Diagramme, kein UI-Framework
+build/           App- und Tray-Icons, macOS-Entitlements
+test/            Vitest
+```
+
+## Web-Version und Sync (eigener Server)
+
+Die Desktop-Apps können ihre Daten auf deinen eigenen Server laden. Dort gibt es dieselben Seiten im Browser (z. B. unter `https://tracker.example.com`), mit Passwort geschützt, und jede Desktop-App zeigt auf Wunsch die Summe aller Geräte.
+
+- **Was übertragen wird:** Tokens, Kosten, Modell, Projektname, Session-ID, Zeitpunkte, Tool-Namen und die Prompt-Merkmale (Länge, Dateiverweis, Korrektur …). **Keine Prompt-Texte.** Das letzte KI-Review wird mitgeschickt, damit es im Web sichtbar ist.
+- **Anmeldung im Web:** ein Passwort (`APP_PASSWORD`, mindestens 12 Zeichen). Die Sitzung hält 30 Tage (HttpOnly-Cookie, nur über HTTPS). Nach 10 Fehlversuchen in 15 Minuten wird die IP gesperrt.
+- **Geräte:** In der Desktop-App unter Einstellungen → Synchronisieren Server-Adresse eintragen und auf **Im Browser verbinden** klicken. Der Browser öffnet die Web-Version hinter deinem Login, du bestätigst das Gerät, und der Geräte-Code geht direkt an die App (über 127.0.0.1, nicht über das Netz). Alternativ erzeugst du im Web unter Einstellungen → Geräte einen Code von Hand. Codes lassen sich einzeln widerrufen. Auf dem Server liegt nur ein Hash.
+- **Speicher:** SQLite-Datei im Docker-Volume `tracker-data`.
+
+### Auf dem Server einrichten (Docker)
+
+Voraussetzung: ein Server mit Docker und ein DNS-Eintrag (A bzw. AAAA) für die Subdomain auf die Server-IP.
+
+```bash
+git clone https://github.com/christian-hnl/claude-usage-tracker.git
+cd claude-usage-tracker/deploy
+cp .env.example .env        # APP_PASSWORD eintragen, DOMAIN prüfen
+docker compose up -d --build
+```
+
+Caddy holt das HTTPS-Zertifikat automatisch (Ports 80 und 443 müssen frei sein). Läuft auf dem Server schon ein Reverse-Proxy (nginx, Traefik), lässt du den `caddy`-Dienst weg, gibst beim `tracker` `ports: ["127.0.0.1:8080:8080"]` frei und leitest die Domain dorthin.
+
+Update: `git pull && docker compose up -d --build`. Lokal testen ohne Docker: `npm run serve:web` (Passwort `bitte-lokal-aendern`, http://localhost:8080).
+
+### Hinter einem vorhandenen Login (Reverse-Proxy)
+
+Steht vor der App schon eine zentrale Anmeldung (z. B. Authelia, Authentik oder Caddy `forward_auth`), kann die App ihr vertrauen und die eigene Passwortabfrage überspringen: Setze `PROXY_AUTH_SECRET` (zufällig, lang) und lass den Proxy bei angemeldeten Anfragen die Header `X-Proxy-Auth: <Secret>` und `Remote-User: <Name>` mitschicken. `/api/sync/*` und `/api/health` müssen ohne diesen Login erreichbar bleiben, dort melden sich die Desktop-Apps mit ihrem Geräte-Code an. Der Proxy muss beide Header bei eingehenden Anfragen entfernen. Ein Beispiel für so ein Setup (Caddy mit zentralem Login, automatisches Update bei jedem Push) liegt in `.projekt/`.
+
+## Installer bauen
+
+Lokal (jeweils auf dem passenden Betriebssystem):
+
+```bash
+npm run dist:mac   # release/*.dmg (Universal: Apple Silicon + Intel)
+npm run dist:win   # release/*.exe (x64 + arm64)
+```
+
+Über GitHub Actions: Workflow **Release** manuell starten (Installer liegen als Artefakte am Lauf; mit Haken bei „release“ zusätzlich als GitHub-Release mit Tag `v<Version>`) oder einen Tag `v*` pushen.
+
+### Signieren und Veröffentlichen
+
+Ohne Apple-Zertifikat wird die Mac-App nur ad hoc signiert. Beim ersten Start blockiert macOS sie: Öffne dann **Systemeinstellungen → Datenschutz & Sicherheit** und klicke unten auf **Trotzdem öffnen** (alternativ im Terminal `xattr -cr "/Applications/Claude Usage Tracker.app"`). Windows SmartScreen zeigt „Unbekannter Herausgeber“: **Weitere Informationen → Trotzdem ausführen**. Für die Eigennutzung ist das in Ordnung. Für eine Veröffentlichung trägst du diese Repository-Secrets ein, der Release-Workflow nutzt sie automatisch:
+
+| Secret | Wofür |
+| --- | --- |
+| `MAC_CERT_P12_BASE64`, `MAC_CERT_PASSWORD` | „Developer ID Application“-Zertifikat (Apple Developer Program, 99 $/Jahr), als .p12 base64-kodiert |
+| `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | Notarisierung durch Apple |
+| `WIN_CERT_PFX_BASE64`, `WIN_CERT_PASSWORD` | Code-Signing-Zertifikat für Windows (.pfx). Alternativ Azure Trusted Signing über `win.azureSignOptions` in `package.json`. |
+
+Hardened Runtime und Entitlements für die Notarisierung sind schon eingerichtet (`build/entitlements.mac.plist`).
+
+## Datenschutz
+
+Die lokale Auswertung läuft vollständig auf deinem Rechner. Die App baut nur in diesen Fällen Verbindungen auf:
+
+1. **Euro-Kurse:** Bei Anzeige in Euro holt sie die EZB-Tageskurse von `api.frankfurter.dev` (ohne Daten von dir).
+2. **Admin-Key eingetragen:** Nutzungs- und Kostendaten deiner Organisation werden von `api.anthropic.com` abgerufen.
+3. **Quelle „Abo“ aktiv:** Die 5-Stunden- und Wochenlimits werden mit deinem vorhandenen Claude-Code-Login von `api.anthropic.com` gelesen.
+4. **KI-Review:** Nur wenn du einen API-Key einträgst **und** auf „Review starten“ klickst, geht eine Stichprobe deiner Prompts an `api.anthropic.com`. Vorher siehst du Anzahl, Kosten und auf Wunsch genau den Text. API-Schlüssel, Tokens, Passwörter und E-Mail-Adressen werden vorher geschwärzt. Gespeichert wird nur das Ergebnis.
+5. **Sync:** Nur wenn du einen eigenen Server einträgst, gehen Nutzungsdaten (ohne Prompt-Texte) dorthin.
+
+Alle Keys werden über den System-Schlüsselbund verschlüsselt (Keychain bzw. DPAPI). Es gibt keine Telemetrie.
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE). Kein offizielles Produkt von Anthropic.

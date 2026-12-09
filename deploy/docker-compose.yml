@@ -1,0 +1,30 @@
+# Start auf dem Server:  cd deploy && cp .env.example .env  (Passwort eintragen)  &&  docker compose up -d --build
+services:
+  tracker:
+    build: ..
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - tracker-data:/data
+    # Ohne den Caddy-Teil unten (eigener Reverse-Proxy auf dem Server): Port nur lokal freigeben
+    # ports: ["127.0.0.1:8080:8080"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN in .env eintragen}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - tracker
+
+volumes:
+  tracker-data:
+  caddy-data:
+  caddy-config:

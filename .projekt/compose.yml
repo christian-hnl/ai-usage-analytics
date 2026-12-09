@@ -1,0 +1,16 @@
+# Auf dem Server vom Updater benutzt (siehe .projekt/update.sh) – keine Ports nach außen, Caddy erreicht ct-app über das Netz.
+name: claude-tracker
+services:
+  app:
+    build: ..
+    image: claude-tracker:aktuell
+    container_name: ct-app
+    restart: unless-stopped
+    env_file: ${PROJEKT_DIR:?}/geheim/app.env
+    volumes:
+      - ${PROJEKT_DATEN:?}:/data
+    networks: [proxy]
+networks:
+  proxy:
+    name: ${PROXY_NETZ:?}
+    external: true

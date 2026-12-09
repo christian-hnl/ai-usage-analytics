@@ -1,0 +1,533 @@
+import {
+  app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, Notification, screen, shell, Tray,
+} from 'electron';
+import path from 'node:path';
+import { buildApiSnapshot, buildSnapshot, emptyApiSnapshot, firstTimestamp } from '../src/core/aggregate';
+import { formatMoney } from '../src/core/format';
+import { updateFx, type FxTable } from '../src/core/fx';
+import { moneyState } from '../src/core/money';
+import { resolveRange } from '../src/core/range';
+import type { PromptReview, ReviewState } from '../src/core/review-types';
+import { DEFAULT_ACCOUNT, type Account, type ApiSnapshot, type AppState, type RangeSel, type Settings, type Snapshot, type SubscriptionLimits, type UsageEntry, type UsageEvent } from '../src/core/types';
+import { fetchApiUsage, testAdminKey } from './api';
+import { accountRoots, LogStore } from './logs';
+import { fetchLimits } from './limits';
+import { estimate, runReview, sample, testApiKey } from './review';
+import { SyncClient } from './sync';
+import { loginViaBrowser } from './connect';
+import { loadFx, saveFx, loadKey, loadReview, loadSettings, saveKey, saveReview, saveSettings } from './settings';
+
+const isMac = process.platform === 'darwin';
+const DEV_URL = process.env.VITE_DEV_SERVER_URL;
+const LOCAL_INTERVAL = 15_000;
+const API_INTERVAL = 30 * 60_000;
+const SYNC_INTERVAL = 2 * 60_000;
+
+let tray: Tray | null = null;
+let popover: BrowserWindow | null = null;
+let dashboard: BrowserWindow | null = null;
+let settings: Settings;
+/** Admin-Keys je Konto-ID */
+const adminKeys = new Map<string, string>();
+let limits: SubscriptionLimits[] = [];
+const LIMITS_INTERVAL = 5 * 60_000;
+let apiKey: string | null = null;
+const store = new LogStore();
+const sync = new SyncClient();
+let apiEntries: UsageEntry[] = [];
+let review: ReviewState = { keyConfigured: false, estimate: null, preview: [], last: null, running: false, error: null };
+let local: Snapshot;
+let api: ApiSnapshot;
+let budgetNotifiedFor = '';
+let fx: FxTable | null = null;
+let fxCheckedAt = 0;
+const FX_INTERVAL = 6 * 3_600_000;
+let scanning = false;
+
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => openDashboard());
+
+function resource(...p: string[]) {
+  return app.isPackaged ? path.join(process.resourcesPath, ...p) : path.join(__dirname, '..', 'build', ...p);
+}
+
+function loadRenderer(win: BrowserWindow, view: 'popover' | 'dashboard') {
+  if (DEV_URL) void win.loadURL(`${DEV_URL}#${view}`);
+  else void win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash: view });
+}
+
+const webPreferences = () => ({
+  preload: path.join(__dirname, 'preload.cjs'),
+  contextIsolation: true,
+  sandbox: true,
+  nodeIntegration: false,
+});
+
+function createPopover() {
+  popover = new BrowserWindow({
+    width: 360,
+    height: 620,
+    show: false,
+    frame: false,
+    resizable: false,
+    movable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    transparent: isMac,
+    vibrancy: isMac ? 'popover' : undefined,
+    visualEffectState: 'active',
+    backgroundColor: isMac ? '#00000000' : nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#ffffff',
+    roundedCorners: true,
+    webPreferences: webPreferences(),
+  });
+  popover.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  loadRenderer(popover, 'popover');
+  popover.on('blur', () => {
+    if (!popover?.webContents.isDevToolsOpened()) popover?.hide();
+  });
+}
+
+function togglePopover() {
+  if (!popover || !tray) return;
+  if (popover.isVisible()) {
+    popover.hide();
+    return;
+  }
+  const t = tray.getBounds();
+  const { width, height } = popover.getBounds();
+  const display = screen.getDisplayNearestPoint({ x: t.x, y: t.y });
+  const wa = display.workArea;
+  let x = Math.round(t.x + t.width / 2 - width / 2);
+  // macOS: unter der Menüleiste. Windows: über der Taskleiste (oder darunter, falls oben).
+  let y = isMac ? Math.round(t.y + t.height + 4) : t.y > wa.y + wa.height / 2 ? Math.round(t.y - height - 8) : Math.round(t.y + t.height + 8);
+  if (!t.width) {
+    // Manche Linux/Windows-Setups liefern keine Tray-Position.
+    x = wa.x + wa.width - width - 12;
+    y = wa.y + wa.height - height - 12;
+  }
+  x = Math.min(Math.max(x, wa.x + 8), wa.x + wa.width - width - 8);
+  y = Math.min(Math.max(y, wa.y + 4), wa.y + wa.height - height - 4);
+  popover.setPosition(x, y, false);
+  popover.show();
+  popover.focus();
+  void refreshLocal();
+}
+
+function openDashboard(view?: string) {
+  if (dashboard && !dashboard.isDestroyed()) {
+    if (view) dashboard.webContents.send('navigate', view);
+    dashboard.show();
+    dashboard.focus();
+    return;
+  }
+  dashboard = new BrowserWindow({
+    width: 1180,
+    height: 780,
+    minWidth: 900,
+    minHeight: 600,
+    show: false,
+    title: 'Claude Usage Tracker',
+    titleBarStyle: isMac ? 'hiddenInset' : 'default',
+    trafficLightPosition: { x: 18, y: 18 },
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#111113' : '#f7f7f8',
+    autoHideMenuBar: true,
+    webPreferences: webPreferences(),
+  });
+  loadRenderer(dashboard, 'dashboard');
+  dashboard.once('ready-to-show', () => {
+    dashboard?.show();
+    if (view) dashboard?.webContents.send('navigate', view);
+  });
+  if (isMac) void app.dock?.show();
+  dashboard.on('closed', () => {
+    dashboard = null;
+    if (isMac) app.dock?.hide();
+  });
+}
+
+function createTray() {
+  const img = nativeImage.createFromPath(resource('tray', isMac ? 'trayTemplate.png' : 'tray.png'));
+  if (isMac) img.setTemplateImage(true);
+  tray = new Tray(img);
+  tray.setToolTip('Claude Usage Tracker');
+  tray.on('click', togglePopover);
+  tray.on('right-click', () => {
+    tray?.popUpContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'Dashboard öffnen', click: () => openDashboard() },
+        { label: 'Jetzt aktualisieren', click: () => void refreshAll() },
+        { type: 'separator' },
+        { label: 'Einstellungen …', click: () => openDashboard('settings') },
+        { type: 'separator' },
+        { label: 'Beenden', role: 'quit' },
+      ]),
+    );
+  });
+}
+
+function money() {
+  return moneyState(settings, fx ?? sync.remoteFx);
+}
+
+const apiAccounts = () => settings.accounts.filter((a) => a.api && adminKeys.has(a.id));
+const hasApi = () => apiAccounts().length > 0;
+
+/** Ansicht auf ein Konto beschränken. */
+function byAccount<T extends { account?: string }>(list: T[]): T[] {
+  const f = settings.accountFilter;
+  return f ? list.filter((e) => (e.account || settings.accounts[0]?.name) === f) : list;
+}
+
+function accountNames(): string[] {
+  const names = new Set(settings.accounts.map((a) => a.name));
+  for (const e of sync.remoteEntries) if (e.account) names.add(e.account);
+  for (const l of sync.remoteLimits) names.add(l.account);
+  return [...names];
+}
+
+function apiView() {
+  return buildApiSnapshot(byAccount(apiEntries), settings.range, Date.now(), money().opts);
+}
+
+function state(): AppState {
+  const m = money();
+  const ownDevice = sync.state().device;
+  const allLimits = [...limits, ...(settings.showRemote ? sync.remoteLimits.filter((l) => l.device !== ownDevice && !limits.some((x) => x.account === l.account)) : [])];
+  return {
+    limits: settings.accountFilter ? allLimits.filter((l) => l.account === settings.accountFilter) : allLimits,
+    accountNames: accountNames(),
+    accountKeys: settings.accounts.map((a) => ({ id: a.id, name: a.name, keyConfigured: adminKeys.has(a.id) })),
+    money: m.money, moneyNow: m.moneyNow, fxInfo: m.fxInfo, local, sync: sync.state(), api, review: reviewState(), settings, platform: process.platform, version: app.getVersion() };
+}
+
+function broadcast() {
+  for (const w of [popover, dashboard]) if (w && !w.isDestroyed()) w.webContents.send('state', state());
+  updateTray();
+}
+
+function updateTray() {
+  if (!tray) return;
+  const today = formatMoney(local.today.cost, money().money);
+  const tip = `Claude heute: ${today} · ${Math.round(local.today.total / 1000).toLocaleString('de-DE')}k Tokens`;
+  tray.setToolTip(tip);
+  if (isMac) tray.setTitle(settings.showCostInMenuBar && local.hasData ? ` ${today}` : '', { fontType: 'monospacedDigit' });
+}
+
+function rebuildLocal() {
+  const remote = settings.showRemote && sync.remoteEntries.length > 0;
+  const entries = byAccount(remote ? [...store.entries, ...sync.remoteEntries].sort((a, b) => a.ts - b.ts) : store.entries);
+  const events = byAccount(remote ? [...store.events, ...sync.remoteEvents].sort((a, b) => a.ts - b.ts) : store.events);
+  const sources = remote ? [...store.activeRoots, `${sync.state().url} (andere Geräte)`] : store.activeRoots;
+  local = buildSnapshot(entries, events, settings.range, Date.now(), sources, money().opts);
+}
+
+/** Lädt fehlende EZB-Tageskurse (höchstens alle 6 Stunden). */
+async function refreshFx(force = false) {
+  if (settings.currency !== 'EUR') return;
+  if (!force && Date.now() - fxCheckedAt < FX_INTERVAL) return;
+  fxCheckedAt = Date.now();
+  try {
+    const next = await updateFx(fx ?? {}, firstTimestamp([...store.entries, ...sync.remoteEntries, ...apiEntries]), Date.now());
+    if (next !== fx && Object.keys(next).length !== Object.keys(fx ?? {}).length) {
+      fx = next;
+      await saveFx(fx);
+      rebuildLocal();
+      if (hasApi()) api = { ...api, ...apiView() };
+      broadcast();
+    }
+  } catch (err) {
+    console.error('Wechselkurse', err);
+  }
+}
+
+async function runSync() {
+  if (!sync.configured) return;
+  const changed = await sync.run(store.entries, store.events);
+  if (changed) rebuildLocal();
+  broadcast();
+}
+
+/** Die Prompts, die ein KI-Review senden würde (Zeitraum wie im Dashboard). */
+function reviewSample(): string[] {
+  if (!settings.analyzePrompts) return [];
+  const r = resolveRange(settings.range, Date.now(), firstTimestamp(store.entries));
+  return sample(store.recentPrompts(r.start, r.end, 200));
+}
+
+function reviewState(): ReviewState {
+  const preview = apiKey ? reviewSample() : [];
+  return { ...review, keyConfigured: !!apiKey, preview, estimate: preview.length ? estimate(preview) : null };
+}
+
+async function refreshLocal() {
+  if (scanning) return;
+  scanning = true;
+  try {
+    await store.scan(accountRoots(settings.accounts, settings.extraPaths));
+    rebuildLocal();
+    checkBudget();
+    broadcast();
+  } catch (err) {
+    console.error('Scan fehlgeschlagen', err);
+  } finally {
+    scanning = false;
+  }
+}
+
+async function refreshApi() {
+  const accs = apiAccounts();
+  if (!accs.length) {
+    apiEntries = [];
+    api = emptyApiSnapshot(settings.range, Date.now());
+    broadcast();
+    return;
+  }
+  api = { ...api, configured: true, loading: true };
+  broadcast();
+  const errors: string[] = [];
+  const all: UsageEntry[] = [];
+  await Promise.all(
+    accs.map(async (a) => {
+      try {
+        const rows = await fetchApiUsage(adminKeys.get(a.id)!, apiDays(settings.range));
+        for (const r of rows) all.push({ ...r, account: a.name });
+      } catch (err) {
+        errors.push(`${a.name}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }),
+  );
+  apiEntries = all.sort((x, y) => x.ts - y.ts);
+  api = { configured: true, fetchedAt: Date.now(), error: errors.length ? errors.join(' · ') : null, loading: false, ...apiView() };
+  broadcast();
+}
+
+/** Abo-Limits aller Konten mit Abo-Quelle (inoffizielle Schnittstelle). */
+async function refreshLimits() {
+  const accs = settings.accounts.filter((a) => a.subscription);
+  limits = await Promise.all(accs.map((a) => fetchLimits(a)));
+  if (sync.configured) void sync.pushLimits(limits);
+  broadcast();
+}
+
+/** Wie viele Tage die API abfragen soll (höchstens 365, mindestens 31). */
+function apiDays(sel: RangeSel): number {
+  const r = resolveRange(sel, Date.now(), firstTimestamp(store.entries));
+  return Math.min(365, Math.max(31, Math.ceil((Date.now() - r.start) / 86_400_000) + 1));
+}
+
+function refreshAll() {
+  return Promise.all([refreshLocal(), refreshApi()]);
+}
+
+function checkBudget() {
+  const b = settings.dailyBudget;
+  if (!b || !Notification.isSupported()) return;
+  const day = new Date().toDateString();
+  const costInCurrency = local.today.cost; // schon in der Anzeige-Währung
+  if (costInCurrency >= b && budgetNotifiedFor !== day) {
+    budgetNotifiedFor = day;
+    new Notification({
+      title: 'Tagesbudget erreicht',
+      body: `Heute ${formatMoney(local.today.cost, money().money)} von ${formatMoney(b, money().money)}.`,
+    }).show();
+  }
+}
+
+function registerIpc() {
+  ipcMain.handle('state:get', () => state());
+  ipcMain.handle('state:refresh', () => refreshAll().then(state));
+  ipcMain.handle('settings:set', async (_e, patch: Partial<Settings>) => {
+    const oldApiDays = apiDays(settings.range);
+    const analyzeChanged = patch.analyzePrompts !== undefined && patch.analyzePrompts !== settings.analyzePrompts;
+    settings = { ...settings, ...sanitize(patch) };
+    await saveSettings(settings);
+    if (patch.launchAtLogin !== undefined) app.setLoginItemSettings({ openAtLogin: settings.launchAtLogin });
+    if (analyzeChanged) store.reset(settings.analyzePrompts);
+    rebuildLocal();
+    if (hasApi()) api = { ...api, ...apiView() };
+    broadcast();
+    if (patch.accounts) {
+      store.reset(settings.analyzePrompts);
+      void refreshLocal();
+      void refreshLimits();
+      void refreshApi();
+    }
+    if (patch.currency === 'EUR') void refreshFx(true);
+    if (hasApi() && apiDays(settings.range) > oldApiDays) void refreshApi();
+    if (patch.extraPaths || analyzeChanged) void refreshLocal();
+    return state();
+  });
+  ipcMain.handle('reviewkey:set', async (_e, key: string | null) => {
+    if (key) {
+      const problem = await testApiKey(key.trim());
+      if (problem) return { ok: false, error: problem };
+    }
+    await saveKey('api', key ? key.trim() : null);
+    apiKey = key ? key.trim() : null;
+    broadcast();
+    return { ok: true, error: null };
+  });
+  ipcMain.handle('review:run', async () => {
+    if (!apiKey || review.running) return state();
+    const prompts = reviewSample();
+    if (!prompts.length) {
+      review = { ...review, error: 'Im gewählten Zeitraum gibt es keine Prompts für ein Review.' };
+      broadcast();
+      return state();
+    }
+    review = { ...review, running: true, error: null };
+    broadcast();
+    try {
+      const result = await runReview(apiKey, prompts);
+      review = { ...review, running: false, last: result };
+      await saveReview(result);
+      void sync.pushReview(result);
+    } catch (err) {
+      review = { ...review, running: false, error: err instanceof Error ? err.message : String(err) };
+    }
+    broadcast();
+    return state();
+  });
+  ipcMain.handle('sync:set', async (_e, url: string | null, token: string | null) => {
+    try {
+      if (url && token) {
+        await sync.connect(url.trim(), token.trim());
+        try {
+          await saveKey('sync', token.trim());
+        } catch (err) {
+          await sync.disconnect();
+          throw err;
+        }
+        void runSync().then(() => (review.last ? sync.pushReview(review.last) : undefined));
+      } else {
+        await sync.disconnect();
+        await saveKey('sync', null);
+        rebuildLocal();
+      }
+      broadcast();
+      return { ok: true, error: null };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipcMain.handle('sync:login', async (_e, url: string) => {
+    try {
+      const base = new URL(url.trim());
+      if (base.protocol !== 'https:' && base.hostname !== 'localhost' && base.hostname !== '127.0.0.1') throw new Error('Bitte eine https-Adresse verwenden.');
+      const token = await loginViaBrowser(base.origin);
+      await sync.connect(base.origin, token);
+      try {
+        await saveKey('sync', token);
+      } catch (err) {
+        await sync.disconnect();
+        throw err;
+      }
+      void runSync().then(() => (review.last ? sync.pushReview(review.last) : undefined));
+      void refreshLimits();
+      broadcast();
+      dashboard?.show();
+      return { ok: true, error: null };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipcMain.handle('account:key', async (_e, id: string, key: string | null) => {
+    const acc = settings.accounts.find((a) => a.id === id);
+    if (!acc) return { ok: false, error: 'Konto nicht gefunden.' };
+    if (key) {
+      const problem = await testAdminKey(key.trim());
+      if (problem) return { ok: false, error: problem };
+    }
+    await saveKey(`admin-${id}`, key ? key.trim() : null);
+    if (key) adminKeys.set(id, key.trim());
+    else adminKeys.delete(id);
+    if (key && !acc.api) {
+      settings = { ...settings, accounts: settings.accounts.map((a) => (a.id === id ? { ...a, api: true } : a)) };
+      await saveSettings(settings);
+    }
+    void refreshApi();
+    return { ok: true, error: null };
+  });
+  ipcMain.handle('window:dashboard', (_e, view?: string) => {
+    popover?.hide();
+    openDashboard(view);
+  });
+  ipcMain.handle('window:hidePopover', () => popover?.hide());
+  ipcMain.handle('app:quit', () => app.quit());
+  ipcMain.handle('shell:open', (_e, url: string) => {
+    if (/^https:\/\//.test(url)) void shell.openExternal(url);
+  });
+}
+
+function sanitize(p: Partial<Settings>): Partial<Settings> {
+  const out: Partial<Settings> = {};
+  if (p.currency === 'USD' || p.currency === 'EUR') out.currency = p.currency;
+  if (typeof p.eurRate === 'number' && p.eurRate > 0 && p.eurRate < 10) out.eurRate = p.eurRate;
+  if (typeof p.showCostInMenuBar === 'boolean') out.showCostInMenuBar = p.showCostInMenuBar;
+  if (typeof p.launchAtLogin === 'boolean') out.launchAtLogin = p.launchAtLogin;
+  if (p.dailyBudget === null || (typeof p.dailyBudget === 'number' && p.dailyBudget > 0)) out.dailyBudget = p.dailyBudget;
+  if (p.range && ['today', '7d', '30d', '90d', 'year', 'all', 'custom'].includes(p.range.preset)) {
+    const ok = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
+    out.range = p.range.preset === 'custom' ? { preset: 'custom', from: ok(p.range.from), to: ok(p.range.to) } : { preset: p.range.preset };
+  }
+  if (typeof p.analyzePrompts === 'boolean') out.analyzePrompts = p.analyzePrompts;
+  if (typeof p.showRemote === 'boolean') out.showRemote = p.showRemote;
+  if (Array.isArray(p.accounts)) {
+    const seen = new Set<string>();
+    const accs: Account[] = [];
+    for (const a of p.accounts.slice(0, 12)) {
+      if (!a || typeof a.id !== 'string' || !/^[a-z0-9-]{1,40}$/.test(a.id) || typeof a.name !== 'string') continue;
+      const name = a.name.trim().slice(0, 40) || 'Konto';
+      if (seen.has(name)) continue;
+      seen.add(name);
+      accs.push({ id: a.id, name, configDir: typeof a.configDir === 'string' && a.configDir.trim() ? a.configDir.trim() : null, local: !!a.local, subscription: !!a.subscription, api: !!a.api });
+    }
+    if (accs.length) out.accounts = accs;
+  }
+  if (p.accountFilter === null || typeof p.accountFilter === 'string') out.accountFilter = p.accountFilter;
+  if (Array.isArray(p.extraPaths)) out.extraPaths = p.extraPaths.filter((x) => typeof x === 'string').slice(0, 10);
+  return out;
+}
+
+app.whenReady().then(async () => {
+  if (isMac) app.dock?.hide();
+  settings = await loadSettings();
+  // Frühere Versionen hatten einen einzigen Admin-Key: er gehört jetzt zum ersten Konto.
+  const legacy = await loadKey('admin');
+  if (legacy) {
+    const first = settings.accounts[0] ?? DEFAULT_ACCOUNT;
+    await saveKey(`admin-${first.id}`, legacy).catch(() => undefined);
+    await saveKey('admin', null).catch(() => undefined);
+    settings = { ...settings, accounts: settings.accounts.map((a, i) => (i === 0 ? { ...a, api: true } : a)) };
+    await saveSettings(settings);
+  }
+  for (const a of settings.accounts) {
+    const k = await loadKey(`admin-${a.id}`);
+    if (k) adminKeys.set(a.id, k);
+  }
+  apiKey = await loadKey('api');
+  review = { ...review, last: await loadReview<PromptReview>() };
+  await sync.load(await loadKey('sync'));
+  fx = await loadFx();
+  store.reset(settings.analyzePrompts);
+  local = buildSnapshot([], [], settings.range, Date.now(), []);
+  api = emptyApiSnapshot(settings.range, Date.now());
+  registerIpc();
+  createTray();
+  createPopover();
+  await refreshLocal();
+  void refreshApi();
+  void refreshFx();
+  void refreshLimits();
+  setInterval(() => void refreshFx(), 30 * 60_000);
+  setInterval(() => void refreshLimits(), LIMITS_INTERVAL);
+  setInterval(() => void refreshLocal(), LOCAL_INTERVAL);
+  setInterval(() => void refreshApi(), API_INTERVAL);
+  void runSync();
+  setInterval(() => void runSync(), SYNC_INTERVAL);
+  if (process.env.CUT_OPEN_DASHBOARD) openDashboard();
+});
+
+// Die App lebt in der Menüleiste weiter, wenn das Dashboard geschlossen wird.
+app.on('window-all-closed', () => {});

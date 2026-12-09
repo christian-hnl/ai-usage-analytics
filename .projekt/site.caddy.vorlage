@@ -1,0 +1,27 @@
+# Vorlage für die Caddy-Seite; update.sh setzt Domain und Projektordner aus $PROJEKT_DIR/deploy.env ein.
+__DOMAIN__ {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# Desktop-Apps und Status-Prüfung: ohne zentralen Login, die App prüft den Geräte-Code (Bearer) selbst.
+	@offen path /api/sync/* /api/health
+	handle @offen {
+		reverse_proxy ct-app:8080 {
+			header_up -X-Proxy-Auth
+			header_up -Remote-User
+		}
+	}
+
+	# Alles andere nur nach dem zentralen Login; Caddy meldet den Benutzer mit Schlüssel an die App weiter.
+	handle {
+		import __DIR__/auth.caddy
+		reverse_proxy ct-app:8080 {
+			import __DIR__/geheim/proxy.caddy
+		}
+	}
+}

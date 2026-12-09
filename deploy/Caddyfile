@@ -1,0 +1,6 @@
+# Caddy holt das HTTPS-Zertifikat automatisch von Let's Encrypt.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy tracker:8080
+	header Strict-Transport-Security "max-age=31536000"
+}

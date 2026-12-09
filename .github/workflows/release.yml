@@ -1,0 +1,95 @@
+name: Release
+
+# Baut die Installer für macOS (.dmg, universal) und Windows (.exe, x64 + arm64).
+# Start: Tag "v*" pushen oder manuell unter Actions → Release → Run workflow.
+# Ohne Signing-Secrets entstehen unsignierte Builds (für den Eigengebrauch).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Als GitHub-Release veröffentlichen (Tag v<Version aus package.json>)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: --mac
+          - os: windows-latest
+            target: --win
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      - name: Installer bauen (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
+            npx electron-builder --mac --publish never -c.mac.notarize=true
+          else
+            # Leere Secret-Variablen würde electron-builder als Pfad lesen.
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            echo "Keine Signing-Secrets: ad-hoc signierter Build (läuft auf Apple Silicon, Gatekeeper fragt beim ersten Start)"
+            npx electron-builder --mac --publish never -c.mac.identity=-
+          fi
+
+      - name: Installer bauen (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CERT_PFX_BASE64 }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+        run: |
+          if [ -z "$WIN_CSC_LINK" ]; then unset WIN_CSC_LINK WIN_CSC_KEY_PASSWORD; echo "Keine Signing-Secrets: unsignierter Build"; fi
+          npx electron-builder --win --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ runner.os }}
+          path: |
+            release/*.dmg
+            release/*.exe
+          if-no-files-found: error
+
+  # Bei einem Tag (z. B. v0.4.0) oder manuell mit "release" landen die Installer als GitHub-Release zum Herunterladen.
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then TAG="v$(node -p "require('./package.json').version")"; fi
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Claude Usage Tracker $TAG" \
+            --notes "Installer für macOS (.dmg, Apple Silicon und Intel) und Windows (.exe). Noch nicht von Apple bzw. Microsoft signiert: Hinweise zum ersten Start stehen in der README."

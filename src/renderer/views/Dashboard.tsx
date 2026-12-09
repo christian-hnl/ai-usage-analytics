@@ -1,0 +1,72 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import type { AppState } from '../../core/types';
+import { bridge, isDemo, isWeb } from '../bridge';
+import { relativeTime } from '../../core/format';
+import { webAuth } from '../web';
+import { Chart, Cloud, Folder, Gear, Home, List, Logo, Spark } from '../components/Icons';
+import { AnalysisPage } from './Analysis';
+import { ApiPage, OverviewPage, ProjectsPage, SessionsPage } from './Pages';
+import { StatsPage } from './Stats';
+import { SettingsPage } from './Settings';
+
+const NAV: { id: string; label: string; icon: ReactNode }[] = [
+  { id: 'overview', label: 'Übersicht', icon: <Home /> },
+  { id: 'stats', label: 'Statistik', icon: <Chart /> },
+  { id: 'analysis', label: 'Analyse', icon: <Spark /> },
+  { id: 'projects', label: 'Projekte', icon: <Folder /> },
+  { id: 'sessions', label: 'Sessions', icon: <List /> },
+  { id: 'api', label: 'API-Organisation', icon: <Cloud /> },
+  { id: 'settings', label: 'Einstellungen', icon: <Gear /> },
+];
+
+export function Dashboard({ state }: { state: AppState }) {
+  const [page, setPage] = useState(() => new URLSearchParams(location.search).get('page') ?? 'overview');
+  useEffect(() => bridge.onNavigate((v) => {
+    const id = v === 'efficiency' ? 'analysis' : v;
+    if (NAV.some((n) => n.id === id)) setPage(id);
+  }), []);
+
+  return (
+    <div className="app">
+      <nav className="sidebar" aria-label="Hauptnavigation">
+        <div className="brand"><Logo size={20} /> Usage Tracker</div>
+        {NAV.filter((n) => !(isWeb && n.id === 'api')).map((n) => (
+          <button key={n.id} className="nav-item" aria-current={page === n.id ? 'page' : undefined} onClick={() => setPage(n.id)}>
+            {n.icon}
+            {n.label}
+          </button>
+        ))}
+        <div className="foot">
+          {isWeb ? (
+            <>
+              Synchronisiert von {state.local.sources.length} {state.local.sources.length === 1 ? 'Gerät' : 'Geräten'}
+              {state.sync.lastSync && <><br />aktualisiert {relativeTime(state.sync.lastSync)}</>}
+              {state.sync.error && <><br /><span style={{ color: 'var(--warn)' }}>{state.sync.error}</span></>}
+              <br />
+              <button className="btn ghost" style={{ marginTop: 8, marginLeft: -10 }} onClick={() => void webAuth.logout()}>Abmelden</button>
+            </>
+          ) : (
+            <>
+              {isDemo ? 'Vorschau mit Demo-Daten' : `Version ${state.version}`}
+              <br />
+              {state.sync.configured
+                ? state.sync.error
+                  ? <span style={{ color: 'var(--warn)' }}>Sync: {state.sync.error}</span>
+                  : `Synchronisiert${state.sync.lastSync ? ` ${relativeTime(state.sync.lastSync)}` : ''}`
+                : 'Daten bleiben auf deinem Rechner.'}
+            </>
+          )}
+        </div>
+      </nav>
+      <main className="main" key={page}>
+        {page === 'overview' && <OverviewPage state={state} go={setPage} />}
+        {page === 'stats' && <StatsPage state={state} />}
+        {page === 'analysis' && <AnalysisPage state={state} go={setPage} />}
+        {page === 'projects' && <ProjectsPage state={state} />}
+        {page === 'sessions' && <SessionsPage state={state} />}
+        {page === 'api' && <ApiPage state={state} go={setPage} />}
+        {page === 'settings' && <SettingsPage state={state} />}
+      </main>
+    </div>
+  );
+}

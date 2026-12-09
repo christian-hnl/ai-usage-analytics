@@ -1,0 +1,284 @@
+import { useState, type ReactNode } from 'react';
+import type { AppState } from '../../core/types';
+import { DEFAULT_SYNC_URL } from '../../core/types';
+import { relativeTime } from '../../core/format';
+import { bridge, isWeb } from '../bridge';
+import { DevicesCard } from './Devices';
+
+function Row({ title, desc, children }: { title: string; desc?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="settings-row">
+      <div>
+        <h4>{title}</h4>
+        {desc && <p>{desc}</p>}
+      </div>
+      <div style={{ flex: 'none', display: 'flex', gap: 8, alignItems: 'center' }}>{children}</div>
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="switch" aria-label={label}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span />
+    </label>
+  );
+}
+
+export function SettingsPage({ state }: { state: AppState }) {
+  const s = state.settings;
+  const set = bridge.setSettings;
+  const [budget, setBudget] = useState(s.dailyBudget?.toString().replace('.', ',') ?? '');
+  const [rate, setRate] = useState(s.eurRate.toString().replace('.', ','));
+  const [paths, setPaths] = useState(s.extraPaths.join('\n'));
+  const [rkey, setRkey] = useState('');
+  const [rkeyMsg, setRkeyMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const isMac = state.platform === 'darwin';
+  const parse = (v: string) => Number(v.replace(',', '.'));
+
+  async function saveReviewKey(value: string | null) {
+    setBusy(true);
+    setRkeyMsg(null);
+    const res = await bridge.setReviewKey(value);
+    setBusy(false);
+    if (res.ok) {
+      setRkey('');
+      setRkeyMsg({ ok: true, text: value ? 'Gespeichert. Das KI-Review findest du unter Analyse.' : 'Key entfernt.' });
+    } else setRkeyMsg({ ok: false, text: res.error ?? 'Unbekannter Fehler' });
+  }
+
+  return (
+    <div className="page" style={{ maxWidth: 760 }}>
+      <div className="page-head"><div><h1>Einstellungen</h1></div></div>
+
+      <div className="card"><div className="card-body">
+        <Row title="Währung" desc="Claude rechnet in US-Dollar ab. In Euro zeigt die App den Betrag zum damaligen Tageskurs.">
+          <div className="segmented" role="group" aria-label="Währung">
+            {(['EUR', 'USD'] as const).map((c) => (
+              <button key={c} aria-pressed={s.currency === c} onClick={() => void set({ currency: c })}>{c === 'EUR' ? '€ Euro' : '$ Dollar'}</button>
+            ))}
+          </div>
+        </Row>
+        {s.currency === 'EUR' && (
+          <Row
+            title="Umrechnung"
+            desc={<>Jeder Eintrag wird mit dem EZB-Kurs des Tages umgerechnet, an dem du gearbeitet hast, nicht mit dem heutigen. Der Ersatzkurs rechts gilt nur, solange noch keine Tageskurse geladen sind.{state.fxInfo && <><br /><span className="faint">{state.fxInfo}</span></>}</>}
+          >
+            <input className="input num" style={{ width: 90, textAlign: 'right' }} value={rate} onChange={(e) => setRate(e.target.value)}
+              onBlur={() => { const v = parse(rate); if (v > 0) void set({ eurRate: v }); else setRate(String(s.eurRate)); }} />
+          </Row>
+        )}
+        {!isWeb && <Row title="Tagesbudget" desc="Du bekommst eine Mitteilung, sobald die heutigen Kosten das Budget erreichen. Leer lassen zum Abschalten.">
+          <input className="input num" style={{ width: 90, textAlign: 'right' }} placeholder="z. B. 20" value={budget} onChange={(e) => setBudget(e.target.value)}
+            onBlur={() => { const v = parse(budget); void set({ dailyBudget: budget.trim() && v > 0 ? v : null }); }} />
+          <span className="muted">{s.currency === 'EUR' ? '€' : '$'}</span>
+        </Row>}
+      </div></div>
+
+      {isWeb && <DevicesCard />}
+      {!isWeb && <>
+      <SyncCard state={state} />
+
+      <div className="card"><div className="card-body">
+        {isMac && (
+          <Row title="Kosten in der Menüleiste" desc="Zeigt die heutigen Kosten neben dem Symbol.">
+            <Toggle label="Kosten in der Menüleiste" checked={s.showCostInMenuBar} onChange={(v) => void set({ showCostInMenuBar: v })} />
+          </Row>
+        )}
+        <Row title="Beim Anmelden starten" desc={isMac ? 'Startet die App unsichtbar in der Menüleiste.' : 'Startet die App im Infobereich der Taskleiste.'}>
+          <Toggle label="Beim Anmelden starten" checked={s.launchAtLogin} onChange={(v) => void set({ launchAtLogin: v })} />
+        </Row>
+      </div></div>
+
+      <AccountsCard state={state} />
+
+      <div className="card"><div className="card-body">
+        <Row
+          title="Prompts lokal analysieren"
+          desc="Erkennt Merkmale deiner Prompts (Dateiverweis, Ziel, Korrektur, vage) für die Analyse. Läuft nur auf deinem Rechner, der Text wird nicht gespeichert."
+        >
+          <Toggle label="Prompts lokal analysieren" checked={s.analyzePrompts} onChange={(v) => void set({ analyzePrompts: v })} />
+        </Row>
+        <Row
+          title="KI-Review (optional)"
+          desc={<>Normaler API-Key (<span className="code">sk-ant-api…</span>) aus der Claude Console. Nur wenn du unter Analyse auf „Review starten“ klickst, geht eine Stichprobe deiner Prompts an Claude. Das kostet ein paar Cent pro Review.</>}
+        >
+          {state.review.keyConfigured ? <span className="badge good">eingerichtet</span> : <span className="badge">nicht eingerichtet</span>}
+        </Row>
+        <div style={{ display: 'flex', gap: 8, padding: '4px 0 8px' }}>
+          <input className="input" type="password" style={{ flex: 1 }} placeholder={state.review.keyConfigured ? 'Neuen Key eintragen, um ihn zu ersetzen' : 'sk-ant-api…'}
+            value={rkey} onChange={(e) => setRkey(e.target.value)} autoComplete="off" spellCheck={false} />
+          <button className="btn primary" disabled={!rkey.trim() || busy} onClick={() => void saveReviewKey(rkey)}>{busy ? 'Prüfe …' : 'Speichern'}</button>
+          {state.review.keyConfigured && <button className="btn" disabled={busy} onClick={() => void saveReviewKey(null)}>Entfernen</button>}
+        </div>
+        {rkeyMsg && <div className="small" style={{ color: rkeyMsg.ok ? 'var(--good)' : 'var(--warn)' }}>{rkeyMsg.text}</div>}
+      </div></div>
+
+      <div className="card"><div className="card-body">
+        <Row title="Datenquellen" desc="Automatisch gefunden:">
+          <span />
+        </Row>
+        <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
+          {state.local.sources.length ? state.local.sources.map((p) => <span key={p} className="code">{p}</span>) : <span className="muted">Kein Ordner mit Claude-Code-Daten gefunden.</span>}
+        </div>
+        <div className="label" style={{ marginBottom: 6 }}>Weitere Ordner (einer pro Zeile)</div>
+        <textarea className="input" rows={3} style={{ width: '100%', fontFamily: 'var(--mono)', fontSize: 12, resize: 'vertical' }} value={paths}
+          placeholder={isMac ? '/Users/name/anderer-ordner/projects' : 'C:\\Users\\name\\anderer-ordner\\projects'}
+          onChange={(e) => setPaths(e.target.value)}
+          onBlur={() => void set({ extraPaths: paths.split('\n').map((p) => p.trim()).filter(Boolean) })} />
+      </div></div>
+
+      </>}
+
+      <p className="small faint" style={{ margin: 0 }}>
+        Kosten aus Claude Code sind ein API-Gegenwert nach Anthropic-Listenpreisen (Stand Nov. 2026). Mit einem Pro- oder Max-Abo zahlst du
+        diesen Betrag nicht, er zeigt aber, wie viel Wert du aus dem Abo ziehst.
+      </p>
+    </div>
+  );
+}
+
+function SyncCard({ state }: { state: AppState }) {
+  const sy = state.sync;
+  const [url, setUrl] = useState(sy.url ?? DEFAULT_SYNC_URL);
+  const [token, setToken] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [manual, setManual] = useState(false);
+
+  async function passkey() {
+    setBusy(true);
+    setMsg({ ok: true, text: 'Im Browser anmelden und das Gerät bestätigen …' });
+    const res = await bridge.syncLogin(url);
+    setBusy(false);
+    setMsg(res.ok ? { ok: true, text: 'Verbunden. Der erste Abgleich läuft.' } : { ok: false, text: res.error ?? 'Unbekannter Fehler' });
+  }
+
+  async function save(connect: boolean) {
+    setBusy(true);
+    setMsg(null);
+    const res = await bridge.setSync(connect ? url : null, connect ? token : null);
+    setBusy(false);
+    if (res.ok) {
+      setToken('');
+      setMsg({ ok: true, text: connect ? 'Verbunden. Der erste Abgleich läuft.' : 'Sync beendet.' });
+    } else setMsg({ ok: false, text: res.error ?? 'Unbekannter Fehler' });
+  }
+
+  return (
+    <div className="card"><div className="card-body">
+      <Row
+        title="Synchronisieren"
+        desc={<>Lädt deine Nutzungsdaten (Tokens, Kosten, Prompt-Merkmale, keine Prompt-Texte) auf deinen eigenen Server und zeigt die Daten deiner anderen Geräte hier mit an. Die Anmeldung läuft über den Login deines Servers im Browser.</>}
+      >
+        {sy.configured ? <span className="badge good">{sy.device ?? 'verbunden'}</span> : <span className="badge">aus</span>}
+      </Row>
+      {sy.configured ? (
+        <>
+          <div className="small muted" style={{ marginBottom: 8 }}>
+            {sy.url} · {sy.error ? <span style={{ color: 'var(--warn)' }}>{sy.error}</span> : sy.lastSync ? `zuletzt ${relativeTime(sy.lastSync)}` : 'erster Abgleich läuft'}
+            {sy.remoteEntries > 0 && <> · {sy.remoteEntries.toLocaleString('de-DE')} Einträge von anderen Geräten</>}
+          </div>
+          <Row title="Andere Geräte einblenden" desc="Zeigt in Menüleiste, Statistik und Analyse die Summe aller Geräte.">
+            <Toggle label="Andere Geräte einblenden" checked={state.settings.showRemote} onChange={(v) => void bridge.setSettings({ showRemote: v })} />
+          </Row>
+          <button className="btn" disabled={busy} onClick={() => void save(false)}>Sync beenden</button>
+        </>
+      ) : !manual ? (
+        <div style={{ display: 'flex', gap: 8, padding: '4px 0 8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <input className="input" style={{ flex: '1 1 220px' }} value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false} placeholder="https://tracker.example.com" aria-label="Server-Adresse" />
+          <button className="btn primary" disabled={!url.trim() || busy} onClick={() => void passkey()}>{busy ? 'Warte auf Browser …' : 'Im Browser verbinden'}</button>
+          <button className="btn ghost" onClick={() => setManual(true)}>Code eingeben</button>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', gap: 8, padding: '4px 0 8px', flexWrap: 'wrap' }}>
+          <input className="input" style={{ flex: '1 1 220px' }} value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false} placeholder="https://tracker.example.com" aria-label="Server-Adresse" />
+          <input className="input" type="password" style={{ flex: '1 1 220px' }} placeholder="Geräte-Code (cut_…)" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false} aria-label="Geräte-Code" />
+          <button className="btn primary" disabled={!url.trim() || !token.trim() || busy} onClick={() => void save(true)}>{busy ? 'Prüfe …' : 'Verbinden'}</button>
+        </div>
+      )}
+      {msg && <div className="small" style={{ color: msg.ok ? 'var(--good)' : 'var(--warn)' }}>{msg.text}</div>}
+    </div></div>
+  );
+}
+
+const newId = () => `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+function AccountsCard({ state }: { state: AppState }) {
+  const accounts = state.settings.accounts;
+  const save = (next: typeof accounts) => void bridge.setSettings({ accounts: next });
+  const update = (id: string, patch: Partial<(typeof accounts)[number]>) => save(accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+
+  return (
+    <div className="card"><div className="card-body">
+      <Row
+        title="Claude-Konten"
+        desc={<>Pro Konto wählst du die Quellen frei: <b>Lokal</b> wertet die Claude-Code-Logs aus, <b>Abo</b> zeigt die 5-Stunden- und Wochenlimits von Pro/Max (über deinen Claude-Code-Login, inoffizielle Schnittstelle), <b>API</b> holt die Kosten deiner Organisation per Admin-Key.</>}
+      >
+        <button className="btn" onClick={() => save([...accounts, { id: newId(), name: `Konto ${accounts.length + 1}`, configDir: '', local: true, subscription: true, api: false }])}>Konto hinzufügen</button>
+      </Row>
+      {accounts.map((a, i) => (
+        <AccountRow key={a.id} account={a} index={i} keyConfigured={state.accountKeys.find((k) => k.id === a.id)?.keyConfigured ?? false}
+          onChange={(p) => update(a.id, p)} onRemove={accounts.length > 1 ? () => save(accounts.filter((x) => x.id !== a.id)) : undefined} />
+      ))}
+    </div></div>
+  );
+}
+
+function AccountRow({ account: a, index, keyConfigured, onChange, onRemove }: {
+  account: AppState['settings']['accounts'][number]; index: number; keyConfigured: boolean;
+  onChange: (p: Partial<AppState['settings']['accounts'][number]>) => void; onRemove?: () => void;
+}) {
+  const [name, setName] = useState(a.name);
+  const [dir, setDir] = useState(a.configDir ?? '');
+  const [key, setKey] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function saveKey(value: string | null) {
+    setBusy(true);
+    setMsg(null);
+    const res = await bridge.setAccountKey(a.id, value);
+    setBusy(false);
+    if (res.ok) {
+      setKey('');
+      setMsg({ ok: true, text: value ? 'Verbunden. Daten werden geladen.' : 'Key entfernt.' });
+    } else setMsg({ ok: false, text: res.error ?? 'Unbekannter Fehler' });
+  }
+
+  return (
+    <div className="account-row">
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <input className="input" style={{ width: 160, fontWeight: 600 }} value={name} aria-label="Kontoname" onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== a.name && onChange({ name: name.trim() })} />
+        <div className="chips" role="group" aria-label="Quellen">
+          {(['local', 'subscription', 'api'] as const).map((k) => (
+            <button key={k} aria-pressed={a[k]} onClick={() => onChange({ [k]: !a[k] })}>{a[k] ? '✓ ' : ''}{k === 'local' ? 'Lokal' : k === 'subscription' ? 'Abo' : 'API'}</button>
+          ))}
+        </div>
+        <span style={{ flex: 1 }} />
+        {onRemove && <button className="btn ghost" onClick={onRemove}>Entfernen</button>}
+      </div>
+      {(a.local || a.subscription) && (
+        <div className="small" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="muted" style={{ width: 150, flex: 'none' }}>Claude-Code-Ordner</span>
+          <input className="input" style={{ flex: 1, fontFamily: 'var(--mono)', fontSize: 12 }} value={dir}
+            placeholder={index === 0 ? 'Standard (~/.claude)' : 'z. B. ~/.claude-arbeit (CLAUDE_CONFIG_DIR)'}
+            onChange={(e) => setDir(e.target.value)} onBlur={() => dir.trim() !== (a.configDir ?? '') && onChange({ configDir: dir.trim() || null })} />
+        </div>
+      )}
+      {a.api && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="small muted" style={{ width: 150, flex: 'none' }}>Admin-Key {keyConfigured ? <span className="badge good">verbunden</span> : null}</span>
+          <input className="input" type="password" style={{ flex: 1 }} placeholder={keyConfigured ? 'Neuen Key eintragen, um ihn zu ersetzen' : 'sk-ant-admin…'}
+            value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} />
+          <button className="btn primary" disabled={!key.trim() || busy} onClick={() => void saveKey(key)}>{busy ? 'Prüfe …' : 'Verbinden'}</button>
+          {keyConfigured && <button className="btn" disabled={busy} onClick={() => void saveKey(null)}>Entfernen</button>}
+        </div>
+      )}
+      {msg && <div className="small" style={{ color: msg.ok ? 'var(--good)' : 'var(--warn)', marginTop: 6 }}>{msg.text}</div>}
+    </div>
+  );
+}
