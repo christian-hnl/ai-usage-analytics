@@ -421,3 +421,4 @@ html[data-view='popover'] #root > * { animation: rise 0.45s var(--ease-spring) b
 .step p { margin: 2px 0 0; font-size: 12px; color: var(--text-2); }
 .pop-section .row > .label { white-space: nowrap; }
 .pop-section .row > .small { text-align: right; }
+.nowrap { white-space: nowrap; }

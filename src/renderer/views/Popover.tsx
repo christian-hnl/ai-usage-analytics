@@ -71,7 +71,7 @@ export function Popover({ state }: { state: AppState }) {
               <div className="row">
                 <span className="label">5-Stunden-Fenster</span>
                 {block ? (
-                  <span className="small muted"><i className="live-dot" aria-hidden />endet {formatTime(block.end)} · in {formatDuration(block.end - now)}</span>
+                  <span className="small muted nowrap"><i className="live-dot" aria-hidden />bis {formatTime(block.end)}</span>
                 ) : (
                   <span className="small faint">nicht aktiv</span>
                 )}
@@ -87,6 +87,7 @@ export function Popover({ state }: { state: AppState }) {
                     <div><span className="small muted">Pro Stunde</span><b className="num">{formatMoney(block.burnRate, money)}</b></div>
                     <div><span className="small muted">Prognose</span><b className="num">{formatMoney(block.projectedCost, money)}</b></div>
                   </div>
+                  <div className="small muted">Endet in {formatDuration(block.end - now)}</div>
                   {local.maxBlockCost > 0 && (
                     <div className="small faint">Balken im Verhältnis zu deinem bisher teuersten Fenster ({formatMoney(local.maxBlockCost, money)}).</div>
                   )}
