@@ -291,6 +291,8 @@ export interface AccountState {
   id: string;
   name: string;
   keyConfigured: boolean;
+  /** Statuszeile von Claude Code liefert die Abo-Limits */
+  statusline: boolean;
 }
 
 export interface AppState {

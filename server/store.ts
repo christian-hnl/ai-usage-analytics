@@ -1,7 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type { EntryRow, EventRow } from '../src/core/rows';
+import { entryId, eventId } from '../src/core/ids';
 import type { SubscriptionLimits, UsageEntry, UsageEvent } from '../src/core/types';
+
+export { entryId, eventId };
 
 export interface Device {
   id: string;
@@ -12,13 +15,6 @@ export interface Device {
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 export const hashToken = (token: string) => sha(`device:${token}`);
-
-export function entryId(e: UsageEntry): string {
-  return sha([e.sessionId, e.ts, e.model, e.input, e.output, e.cacheWrite, e.cacheRead].join('|')).slice(0, 32);
-}
-export function eventId(e: UsageEvent): string {
-  return sha([e.sessionId, e.ts, e.kind, e.name ?? '', e.len ?? '', e.trigger ?? ''].join('|')).slice(0, 32);
-}
 
 export class Store {
   readonly db: DatabaseSync;

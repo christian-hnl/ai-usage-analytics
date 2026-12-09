@@ -1,4 +1,6 @@
-# Claude Usage Tracker
+<p align="center"><img src="docs/logo.svg" width="96" height="96" alt="Logo: drei ansteigende Münzstapel"></p>
+
+<h1 align="center">Claude Usage Tracker</h1>
 
 Eine schlanke Menüleisten-App für **macOS** und **Windows**, die zeigt, wie viel du mit Claude verbrauchst und wie effizient du dabei arbeitest.
 
@@ -26,7 +28,7 @@ Die App braucht kein Konto: Sie liest die lokalen Claude-Code-Logs. API-Key, Abo
 ## Konten, Abo-Limits und Kurse
 
 - **Mehrere Claude-Konten:** Unter Einstellungen → Claude-Konten wählst du pro Konto frei, welche Quellen es nutzt: **Lokal** (Claude-Code-Logs, optional mit eigenem `CLAUDE_CONFIG_DIR`), **Abo** (5-Stunden- und Wochenlimits von Pro/Max) und **API** (Kosten der Organisation per Admin-Key). Oben rechts filterst du alle Ansichten auf ein Konto.
-- **Abo-Limits:** Sie kommen aus derselben Quelle, die Claude Code für `/usage` nutzt (`api.anthropic.com/api/oauth/usage`, mit deinem Claude-Code-Login aus dem Schlüsselbund bzw. `.credentials.json`). Die App liest den Login nur und erneuert ihn nie. **Inoffiziell:** Anthropic dokumentiert die Schnittstelle nicht, sie kann sich ändern. Unter macOS fragt das System beim ersten Mal, ob die App den Claude-Code-Eintrag im Schlüsselbund lesen darf.
+- **Abo-Limits:** Claude Code gibt die 5-Stunden- und Wochenlimits offiziell an seine [Statuszeile](https://code.claude.com/docs/en/statusline) weiter. Mit **Abo verbinden** trägt die App ein kleines Skript als Statuszeile in die `settings.json` von Claude Code ein (eine vorhandene Statuszeile wird weiter angezeigt, **Trennen** stellt sie wieder her). Das Skript legt nur die Limit-Werte in einer Datei ab, die App liest sie. Die App liest keinen Login und kein Token, denn Anthropic erlaubt Drittanbietern weder einen Claude-Login noch die Nutzung von Claude-Tokens ([Richtlinie](https://code.claude.com/docs/en/legal-and-compliance)). Die Werte aktualisieren sich nach jeder Antwort, solange Claude Code läuft.
 - **Kurse zum Zeitpunkt der Nutzung:** In Euro rechnet jeder Eintrag mit dem EZB-Referenzkurs seines Tages ([frankfurter.dev](https://frankfurter.dev)), nicht mit dem heutigen. An Wochenenden und Feiertagen gilt der letzte Kurs davor. Modellpreise haben ein Gültigkeitsdatum (`PRICE_HISTORY` in `src/core/pricing.ts`), damit spätere Preisänderungen alte Kosten nicht verändern.
 
 ## Screenshots
@@ -80,20 +82,23 @@ Die Desktop-Apps können ihre Daten auf deinen eigenen Server laden. Dort gibt e
 - **Geräte:** In der Desktop-App unter Einstellungen → Synchronisieren Server-Adresse eintragen und auf **Im Browser verbinden** klicken. Der Browser öffnet die Web-Version hinter deinem Login, du bestätigst das Gerät, und der Geräte-Code geht direkt an die App (über 127.0.0.1, nicht über das Netz). Alternativ erzeugst du im Web unter Einstellungen → Geräte einen Code von Hand. Codes lassen sich einzeln widerrufen. Auf dem Server liegt nur ein Hash.
 - **Speicher:** SQLite-Datei im Docker-Volume `tracker-data`.
 
-### Auf dem Server einrichten (Docker)
+### Selbst hosten (ein Befehl)
 
-Voraussetzung: ein Server mit Docker und ein DNS-Eintrag (A bzw. AAAA) für die Subdomain auf die Server-IP.
+Jeder kann seinen eigenen Sync-Server betreiben. Voraussetzung: ein Server mit Docker (z. B. ein kleiner VPS) und eine (Sub-)Domain, deren DNS-Eintrag (A bzw. AAAA) auf den Server zeigt. Die Ports 80 und 443 müssen frei sein.
 
 ```bash
-git clone https://github.com/christian-hnl/claude-usage-tracker.git
-cd claude-usage-tracker/deploy
-cp .env.example .env        # APP_PASSWORD eintragen, DOMAIN prüfen
-docker compose up -d --build
+curl -fsSL https://raw.githubusercontent.com/christian-hnl/claude-usage-tracker/main/deploy/install.sh | sh
 ```
 
-Caddy holt das HTTPS-Zertifikat automatisch (Ports 80 und 443 müssen frei sein). Läuft auf dem Server schon ein Reverse-Proxy (nginx, Traefik), lässt du den `caddy`-Dienst weg, gibst beim `tracker` `ports: ["127.0.0.1:8080:8080"]` frei und leitest die Domain dorthin.
+Das Skript fragt nach der Domain, erzeugt ein zufälliges Web-Passwort, lädt das fertige Image (`ghcr.io/christian-hnl/claude-usage-tracker`, für amd64 und arm64) und startet Tracker und Caddy (HTTPS automatisch über Let's Encrypt). Danach in jeder Desktop-App: **Einstellungen → Synchronisieren → Adresse eintragen → Im Browser verbinden**.
 
-Update: `git pull && docker compose up -d --build`. Lokal testen ohne Docker: `npm run serve:web` (Passwort `bitte-lokal-aendern`, http://localhost:8080).
+- **Update:** `cd ~/claude-usage-tracker && docker compose pull && docker compose up -d`
+- **Von Hand:** `deploy/docker-compose.yml`, `deploy/Caddyfile` und `deploy/.env.example` (als `.env`, ausgefüllt) in einen Ordner legen, dann `docker compose up -d`.
+- **Schon ein Reverse-Proxy da** (nginx, Traefik, Caddy): den `caddy`-Dienst weglassen, beim `tracker` `ports: ["127.0.0.1:8080:8080"]` freigeben und die Domain dorthin leiten.
+- **Selbst bauen statt Image:** im Repo `docker build -t claude-usage-tracker .`
+- **Lokal testen ohne Docker:** `npm run serve:web` (Passwort `bitte-lokal-aendern`, http://localhost:8080).
+
+**Nichts doppelt, nichts vergessen:** Jeder Eintrag hat eine stabile ID aus der Claude-Code-Antwort. Der Server speichert jede ID nur einmal, auch wenn zwei Geräte dieselben Logs haben (z. B. ein geteilter Claude-Ordner). Jedes Gerät merkt sich, welche IDs der Server bestätigt hat, und schickt alles andere, egal wie alt. So werden Offline-Phasen und später gefundene Logs vollständig nachgeholt. Lokale Daten und API-Kosten werden getrennt angezeigt und nie addiert.
 
 ### Hinter einem vorhandenen Login (Reverse-Proxy)
 
@@ -128,9 +133,8 @@ Die lokale Auswertung läuft vollständig auf deinem Rechner. Die App baut nur i
 
 1. **Euro-Kurse:** Bei Anzeige in Euro holt sie die EZB-Tageskurse von `api.frankfurter.dev` (ohne Daten von dir).
 2. **Admin-Key eingetragen:** Nutzungs- und Kostendaten deiner Organisation werden von `api.anthropic.com` abgerufen.
-3. **Quelle „Abo“ aktiv:** Die 5-Stunden- und Wochenlimits werden mit deinem vorhandenen Claude-Code-Login von `api.anthropic.com` gelesen.
-4. **KI-Review:** Nur wenn du einen API-Key einträgst **und** auf „Review starten“ klickst, geht eine Stichprobe deiner Prompts an `api.anthropic.com`. Vorher siehst du Anzahl, Kosten und auf Wunsch genau den Text. API-Schlüssel, Tokens, Passwörter und E-Mail-Adressen werden vorher geschwärzt. Gespeichert wird nur das Ergebnis.
-5. **Sync:** Nur wenn du einen eigenen Server einträgst, gehen Nutzungsdaten (ohne Prompt-Texte) dorthin.
+3. **KI-Review:** Nur wenn du einen API-Key einträgst **und** auf „Review starten“ klickst, geht eine Stichprobe deiner Prompts an `api.anthropic.com`. Vorher siehst du Anzahl, Kosten und auf Wunsch genau den Text. API-Schlüssel, Tokens, Passwörter und E-Mail-Adressen werden vorher geschwärzt. Gespeichert wird nur das Ergebnis.
+4. **Sync:** Nur wenn du einen eigenen Server einträgst, gehen Nutzungsdaten (ohne Prompt-Texte) dorthin.
 
 Alle Keys werden über den System-Schlüsselbund verschlüsselt (Keychain bzw. DPAPI). Es gibt keine Telemetrie.
 

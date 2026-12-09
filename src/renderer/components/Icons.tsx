@@ -1,3 +1,4 @@
+import logoUrl from '../assets/logo.svg';
 type P = { size?: number };
 const base = (size = 16) => ({
   width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
@@ -5,11 +6,7 @@ const base = (size = 16) => ({
 });
 
 export const Logo = ({ size = 18 }: P) => (
-  <svg {...base(size)} strokeWidth={2.2}>
-    <path d="M4.5 16.5a8 8 0 1 1 15 0" />
-    <path d="M12 13l3.5-4.5" />
-    <circle cx="12" cy="13.5" r="1.2" fill="currentColor" stroke="none" />
-  </svg>
+  <img src={logoUrl} width={size} height={size} alt="" aria-hidden style={{ borderRadius: size * 0.22, display: 'block' }} />
 );
 export const Home = ({ size }: P) => (<svg {...base(size)}><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" /></svg>);
 export const Folder = ({ size }: P) => (<svg {...base(size)}><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" /></svg>);

@@ -75,7 +75,7 @@ function demoBridge(): TrackerApi {
     return {
     limits: f ? allLimits.filter((l) => l.account === f) : allLimits,
     accountNames: ['Privat', 'Arbeit'],
-    accountKeys: settings.accounts.map((a) => ({ id: a.id, name: a.name, keyConfigured: a.api })),
+    accountKeys: settings.accounts.map((a) => ({ id: a.id, name: a.name, keyConfigured: a.api, statusline: a.subscription })),
     money: mon.money,
     moneyNow: mon.moneyNow,
     fxInfo: mon.fxInfo,
@@ -100,6 +100,7 @@ function demoBridge(): TrackerApi {
       return make();
     },
     setAccountKey: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),
+    setStatusline: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),
     syncLogin: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),
     setReviewKey: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),
     setSync: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),

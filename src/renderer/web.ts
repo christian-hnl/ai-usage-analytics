@@ -127,6 +127,7 @@ export function webBridge(): TrackerApi {
       return make();
     },
     setAccountKey: notAvailable,
+    setStatusline: notAvailable,
     syncLogin: notAvailable,
     setReviewKey: notAvailable,
     setSync: notAvailable,

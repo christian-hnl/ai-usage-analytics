@@ -7,3 +7,4 @@ dist-web/
 dist-server/
 .data/
 deploy/.env
+node_modules

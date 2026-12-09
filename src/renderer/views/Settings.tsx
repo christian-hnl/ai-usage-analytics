@@ -216,20 +216,20 @@ function AccountsCard({ state }: { state: AppState }) {
     <div className="card"><div className="card-body">
       <Row
         title="Claude-Konten"
-        desc={<>Pro Konto wählst du die Quellen frei: <b>Lokal</b> wertet die Claude-Code-Logs aus, <b>Abo</b> zeigt die 5-Stunden- und Wochenlimits von Pro/Max (über deinen Claude-Code-Login, inoffizielle Schnittstelle), <b>API</b> holt die Kosten deiner Organisation per Admin-Key.</>}
+        desc={<>Pro Konto wählst du die Quellen frei: <b>Lokal</b> wertet die Claude-Code-Logs aus, <b>Abo</b> zeigt die 5-Stunden- und Wochenlimits von Pro/Max (aus der Statuszeile von Claude Code, ohne Login), <b>API</b> holt die Kosten deiner Organisation per Admin-Key.</>}
       >
         <button className="btn" onClick={() => save([...accounts, { id: newId(), name: `Konto ${accounts.length + 1}`, configDir: '', local: true, subscription: true, api: false }])}>Konto hinzufügen</button>
       </Row>
       {accounts.map((a, i) => (
-        <AccountRow key={a.id} account={a} index={i} keyConfigured={state.accountKeys.find((k) => k.id === a.id)?.keyConfigured ?? false}
+        <AccountRow key={a.id} account={a} index={i} keyConfigured={state.accountKeys.find((k) => k.id === a.id)?.keyConfigured ?? false} statusline={state.accountKeys.find((k) => k.id === a.id)?.statusline ?? false}
           onChange={(p) => update(a.id, p)} onRemove={accounts.length > 1 ? () => save(accounts.filter((x) => x.id !== a.id)) : undefined} />
       ))}
     </div></div>
   );
 }
 
-function AccountRow({ account: a, index, keyConfigured, onChange, onRemove }: {
-  account: AppState['settings']['accounts'][number]; index: number; keyConfigured: boolean;
+function AccountRow({ account: a, index, keyConfigured, statusline, onChange, onRemove }: {
+  account: AppState['settings']['accounts'][number]; index: number; keyConfigured: boolean; statusline: boolean;
   onChange: (p: Partial<AppState['settings']['accounts'][number]>) => void; onRemove?: () => void;
 }) {
   const [name, setName] = useState(a.name);
@@ -247,6 +247,14 @@ function AccountRow({ account: a, index, keyConfigured, onChange, onRemove }: {
       setKey('');
       setMsg({ ok: true, text: value ? 'Verbunden. Daten werden geladen.' : 'Key entfernt.' });
     } else setMsg({ ok: false, text: res.error ?? 'Unbekannter Fehler' });
+  }
+
+  async function setStatusline(on: boolean) {
+    setBusy(true);
+    setMsg(null);
+    const res = await bridge.setStatusline(a.id, on);
+    setBusy(false);
+    setMsg(res.ok ? { ok: true, text: on ? 'Verbunden. Die Limits erscheinen nach der nächsten Antwort in Claude Code.' : 'Getrennt. Deine frühere Statuszeile ist wiederhergestellt.' } : { ok: false, text: res.error ?? 'Unbekannter Fehler' });
   }
 
   return (
@@ -267,6 +275,17 @@ function AccountRow({ account: a, index, keyConfigured, onChange, onRemove }: {
           <input className="input" style={{ flex: 1, fontFamily: 'var(--mono)', fontSize: 12 }} value={dir}
             placeholder={index === 0 ? 'Standard (~/.claude)' : 'z. B. ~/.claude-arbeit (CLAUDE_CONFIG_DIR)'}
             onChange={(e) => setDir(e.target.value)} onBlur={() => dir.trim() !== (a.configDir ?? '') && onChange({ configDir: dir.trim() || null })} />
+        </div>
+      )}
+      {a.subscription && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="small muted" style={{ width: 150, flex: 'none' }}>Abo-Limits {statusline ? <span className="badge good">verbunden</span> : null}</span>
+          <span className="small faint" style={{ flex: 1 }}>
+            {statusline ? 'Kommen aus der Statuszeile von Claude Code und aktualisieren sich, während du Claude Code nutzt.' : 'Trägt die App in die Statuszeile von Claude Code ein (settings.json). Kein Login, kein Token; eine vorhandene Statuszeile bleibt sichtbar.'}
+          </span>
+          {statusline
+            ? <button className="btn" disabled={busy} onClick={() => void setStatusline(false)}>Trennen</button>
+            : <button className="btn primary" disabled={busy} onClick={() => void setStatusline(true)}>Abo verbinden</button>}
         </div>
       )}
       {a.api && (
