@@ -474,7 +474,7 @@ function registerIpc() {
     const analyzeChanged = patch.analyzePrompts !== undefined && patch.analyzePrompts !== settings.analyzePrompts;
     settings = { ...settings, ...sanitize(patch) };
     await saveSettings(settings);
-    if (patch.launchAtLogin !== undefined) app.setLoginItemSettings({ openAtLogin: settings.launchAtLogin });
+    if (patch.launchAtLogin !== undefined) app.setLoginItemSettings({ openAtLogin: settings.launchAtLogin, args: ['--hidden'] });
     if (analyzeChanged) store.reset(settings.analyzePrompts);
     rebuildLocal();
     if (hasApi()) api = { ...api, ...apiView() };
@@ -720,7 +720,10 @@ app.whenReady().then(async () => {
   setInterval(() => void refreshReviewStatus(), 10 * 60_000);
   void runSync();
   setInterval(() => void runSync(), SYNC_INTERVAL);
-  if (process.env.CUT_OPEN_DASHBOARD) openDashboard();
+  // Von Hand gestartet (nicht beim Anmelden): Dashboard zeigen, sonst sieht man nur das kleine Symbol in der Menüleiste
+  // und glaubt, die App sei nicht gestartet.
+  const atLogin = isMac ? app.getLoginItemSettings().wasOpenedAtLogin : process.argv.includes('--hidden');
+  if (process.env.CUT_OPEN_DASHBOARD || !atLogin) openDashboard();
 });
 
 // Die App lebt in der Menüleiste weiter, wenn das Dashboard geschlossen wird.
