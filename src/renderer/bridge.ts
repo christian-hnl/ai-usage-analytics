@@ -41,8 +41,9 @@ const DEMO_REVIEW: PromptReview = {
 /** Im Browser (Vorschau, Screenshots) ohne Electron: Demo-Daten. */
 function demoBridge(): TrackerApi {
   const now = Date.now();
-  const data = demoData(now, 400);
   const params = new URLSearchParams(location.search);
+  // ?leer zeigt den ersten Start ohne Daten
+  const data = params.has('leer') ? { ...demoData(now, 400), entries: [], events: [] } : demoData(now, 400);
   let settings: Settings = { ...DEFAULT_SETTINGS, accounts: [{ id: 'privat', name: 'Privat', configDir: null, local: true, subscription: true, api: false }, { id: 'arbeit', name: 'Arbeit', configDir: '~/.claude-arbeit', local: true, subscription: true, api: true }], range: params.get('range') ? { preset: params.get('range') as Settings['range']['preset'] } : DEFAULT_SETTINGS.range };
   const listeners = new Set<(s: AppState) => void>();
   const withApi = params.has('api');

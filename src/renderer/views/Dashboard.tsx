@@ -47,13 +47,13 @@ export function Dashboard({ state }: { state: AppState }) {
             </>
           ) : (
             <>
-              {isDemo ? 'Vorschau mit Demo-Daten' : `Version ${state.version}`}
-              <br />
-              {state.sync.configured
-                ? state.sync.error
-                  ? <span style={{ color: 'var(--warn)' }}>Sync: {state.sync.error}</span>
-                  : `Synchronisiert${state.sync.lastSync ? ` ${relativeTime(state.sync.lastSync)}` : ''}`
-                : 'Daten bleiben auf deinem Rechner.'}
+              <div className="status-line" title={state.sync.error ?? undefined}>
+                <i className={`status-dot ${state.sync.configured ? (state.sync.error ? 'err' : 'ok') : ''}`} />
+                {state.sync.configured
+                  ? state.sync.error ? 'Sync gestört' : `Synchronisiert${state.sync.lastSync ? ` ${relativeTime(state.sync.lastSync)}` : ''}`
+                  : 'Nur auf diesem Rechner'}
+              </div>
+              <div style={{ marginTop: 4 }}>{isDemo ? 'Vorschau mit Demo-Daten' : `Version ${state.version}`}</div>
             </>
           )}
         </div>

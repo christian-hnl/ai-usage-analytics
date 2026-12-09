@@ -1,4 +1,4 @@
-import { AccountLimits } from '../components/Limits';
+import { LimitsCompact } from '../components/Limits';
 import { Counted } from '../components/Motion';
 import { fillAmount, formatDuration, formatMoney, formatPct, formatTime, formatTokens, relativeTime } from '../../core/format';
 import type { AppState } from '../../core/types';
@@ -20,7 +20,7 @@ export function Popover({ state }: { state: AppState }) {
   return (
     <div className="pop">
       <div className="pop-head">
-        <div className="title"><span style={{ color: 'var(--accent)', display: 'inline-flex' }}><Logo /></span> Claude Usage</div>
+        <div className="title"><span style={{ color: 'var(--accent)', display: 'inline-flex' }}><Logo /></span> Usage Tracker</div>
         <div style={{ display: 'flex', gap: 2 }}>
           <button className="icon-btn" title="Aktualisieren" onClick={() => void bridge.refresh()}><Refresh /></button>
           <button className="icon-btn" title="Dashboard öffnen" onClick={() => void bridge.openDashboard()}><Expand /></button>
@@ -62,8 +62,8 @@ export function Popover({ state }: { state: AppState }) {
 
             {state.limits.length > 0 && (
               <div className="pop-section">
-                <div className="row"><span className="label">Abo-Limits</span></div>
-                {state.limits.map((l) => <AccountLimits key={`${l.account}-${l.device ?? ''}`} l={l} compact />)}
+                <div className="row"><span className="label">Abo-Limits</span><span className="small faint">aus Claude Code</span></div>
+                <LimitsCompact limits={state.limits} />
               </div>
             )}
 

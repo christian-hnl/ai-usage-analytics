@@ -92,7 +92,7 @@ curl -fsSL https://raw.githubusercontent.com/christian-hnl/claude-usage-tracker/
 
 Das Skript fragt nach der Domain, erzeugt ein zufälliges Web-Passwort, lädt das fertige Image (`ghcr.io/christian-hnl/claude-usage-tracker`, für amd64 und arm64) und startet Tracker und Caddy (HTTPS automatisch über Let's Encrypt). Danach in jeder Desktop-App: **Einstellungen → Synchronisieren → Adresse eintragen → Im Browser verbinden**.
 
-- **Update:** `cd ~/claude-usage-tracker && docker compose pull && docker compose up -d`
+- **Updates:** laufen automatisch jede Nacht (Cron, `update.sh` im Installationsordner). Abschalten mit `AUTO_UPDATE=0` beim Installieren, von Hand jederzeit `~/claude-usage-tracker/update.sh`.
 - **Von Hand:** `deploy/docker-compose.yml`, `deploy/Caddyfile` und `deploy/.env.example` (als `.env`, ausgefüllt) in einen Ordner legen, dann `docker compose up -d`.
 - **Schon ein Reverse-Proxy da** (nginx, Traefik, Caddy): den `caddy`-Dienst weglassen, beim `tracker` `ports: ["127.0.0.1:8080:8080"]` freigeben und die Domain dorthin leiten.
 - **Selbst bauen statt Image:** im Repo `docker build -t claude-usage-tracker .`

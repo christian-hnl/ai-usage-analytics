@@ -32,10 +32,23 @@ fi
 docker compose pull
 docker compose up -d
 
+# Automatisch aktuell bleiben: jede Nacht neues Image holen (abschalten mit AUTO_UPDATE=0)
+cat > update.sh <<UPD
+#!/bin/sh
+cd "$DIR" && docker compose pull -q && docker compose up -d --remove-orphans && docker image prune -f >/dev/null
+UPD
+chmod +x update.sh
+if [ "${AUTO_UPDATE:-1}" = 1 ] && command -v crontab >/dev/null 2>&1; then
+  ( crontab -l 2>/dev/null | grep -v "$DIR/update.sh" || true; echo "17 4 * * * $DIR/update.sh >/dev/null 2>&1" ) | crontab -
+  AUTO=1
+else
+  AUTO=0
+fi
+
 echo
 echo "Fertig: https://$DOMAIN (Zertifikat kommt in den ersten Minuten automatisch)."
 if [ "$NEW" = 1 ]; then
   echo "Passwort fürs Web (steht auch in $DIR/.env): $PW"
 fi
 echo "In der Desktop-App: Einstellungen → Synchronisieren → https://$DOMAIN → Im Browser verbinden."
-echo "Update später: cd $DIR && docker compose pull && docker compose up -d"
+if [ "$AUTO" = 1 ]; then echo "Updates: automatisch jede Nacht um 4:17 ($DIR/update.sh)."; else echo "Update: $DIR/update.sh"; fi

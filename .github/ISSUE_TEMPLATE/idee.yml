@@ -1,0 +1,7 @@
+name: Idee oder Wunsch
+description: Vorschlag für eine neue Funktion
+labels: [idee]
+body:
+  - type: textarea
+    attributes: { label: Was soll die App können, und wofür brauchst du es? }
+    validations: { required: true }
