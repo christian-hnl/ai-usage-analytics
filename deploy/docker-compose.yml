@@ -1,7 +1,9 @@
-# Start auf dem Server:  cd deploy && cp .env.example .env  (Passwort eintragen)  &&  docker compose up -d --build
+# Selbst hosten: Web-Version + Sync-Server für alle deine Geräte, mit HTTPS über Caddy.
+# Am einfachsten mit deploy/install.sh (siehe README). Von Hand: .env.example nach .env kopieren, ausfüllen, dann
+#   docker compose up -d
 services:
   tracker:
-    build: ..
+    image: ghcr.io/christian-hnl/claude-usage-tracker:latest
     restart: unless-stopped
     env_file: .env
     volumes:

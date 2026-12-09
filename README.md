@@ -82,20 +82,23 @@ Die Desktop-Apps können ihre Daten auf deinen eigenen Server laden. Dort gibt e
 - **Geräte:** In der Desktop-App unter Einstellungen → Synchronisieren Server-Adresse eintragen und auf **Im Browser verbinden** klicken. Der Browser öffnet die Web-Version hinter deinem Login, du bestätigst das Gerät, und der Geräte-Code geht direkt an die App (über 127.0.0.1, nicht über das Netz). Alternativ erzeugst du im Web unter Einstellungen → Geräte einen Code von Hand. Codes lassen sich einzeln widerrufen. Auf dem Server liegt nur ein Hash.
 - **Speicher:** SQLite-Datei im Docker-Volume `tracker-data`.
 
-### Auf dem Server einrichten (Docker)
+### Selbst hosten (ein Befehl)
 
-Voraussetzung: ein Server mit Docker und ein DNS-Eintrag (A bzw. AAAA) für die Subdomain auf die Server-IP.
+Jeder kann seinen eigenen Sync-Server betreiben. Voraussetzung: ein Server mit Docker (z. B. ein kleiner VPS) und eine (Sub-)Domain, deren DNS-Eintrag (A bzw. AAAA) auf den Server zeigt. Die Ports 80 und 443 müssen frei sein.
 
 ```bash
-git clone https://github.com/christian-hnl/claude-usage-tracker.git
-cd claude-usage-tracker/deploy
-cp .env.example .env        # APP_PASSWORD eintragen, DOMAIN prüfen
-docker compose up -d --build
+curl -fsSL https://raw.githubusercontent.com/christian-hnl/claude-usage-tracker/main/deploy/install.sh | sh
 ```
 
-Caddy holt das HTTPS-Zertifikat automatisch (Ports 80 und 443 müssen frei sein). Läuft auf dem Server schon ein Reverse-Proxy (nginx, Traefik), lässt du den `caddy`-Dienst weg, gibst beim `tracker` `ports: ["127.0.0.1:8080:8080"]` frei und leitest die Domain dorthin.
+Das Skript fragt nach der Domain, erzeugt ein zufälliges Web-Passwort, lädt das fertige Image (`ghcr.io/christian-hnl/claude-usage-tracker`, für amd64 und arm64) und startet Tracker und Caddy (HTTPS automatisch über Let's Encrypt). Danach in jeder Desktop-App: **Einstellungen → Synchronisieren → Adresse eintragen → Im Browser verbinden**.
 
-Update: `git pull && docker compose up -d --build`. Lokal testen ohne Docker: `npm run serve:web` (Passwort `bitte-lokal-aendern`, http://localhost:8080).
+- **Update:** `cd ~/claude-usage-tracker && docker compose pull && docker compose up -d`
+- **Von Hand:** `deploy/docker-compose.yml`, `deploy/Caddyfile` und `deploy/.env.example` (als `.env`, ausgefüllt) in einen Ordner legen, dann `docker compose up -d`.
+- **Schon ein Reverse-Proxy da** (nginx, Traefik, Caddy): den `caddy`-Dienst weglassen, beim `tracker` `ports: ["127.0.0.1:8080:8080"]` freigeben und die Domain dorthin leiten.
+- **Selbst bauen statt Image:** im Repo `docker build -t claude-usage-tracker .`
+- **Lokal testen ohne Docker:** `npm run serve:web` (Passwort `bitte-lokal-aendern`, http://localhost:8080).
+
+**Nichts doppelt, nichts vergessen:** Jeder Eintrag hat eine stabile ID aus der Claude-Code-Antwort. Der Server speichert jede ID nur einmal, auch wenn zwei Geräte dieselben Logs haben (z. B. ein geteilter Claude-Ordner). Jedes Gerät merkt sich, welche IDs der Server bestätigt hat, und schickt alles andere, egal wie alt. So werden Offline-Phasen und später gefundene Logs vollständig nachgeholt. Lokale Daten und API-Kosten werden getrennt angezeigt und nie addiert.
 
 ### Hinter einem vorhandenen Login (Reverse-Proxy)
 

@@ -1,7 +1,7 @@
 {
   "name": "claude-usage-tracker",
   "productName": "Claude Usage Tracker",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Menüleisten-App für macOS und Windows, die Claude-Code-Nutzung, Kosten und Effizienz lokal auswertet.",
   "main": "dist-electron/main.cjs",
   "author": "Claude Usage Tracker contributors",
