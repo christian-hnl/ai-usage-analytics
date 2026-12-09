@@ -1,5 +1,5 @@
 import {
-  app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, Notification, screen, shell, Tray,
+  app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, screen, shell, Tray,
 } from 'electron';
 import { existsSync, promises as fs, watch } from 'node:fs';
 import path from 'node:path';
@@ -23,6 +23,7 @@ import { claudeStatus, reviewViaClaudeCode } from '../src/core/claude-code';
 import type { ReviewVia } from '../src/core/review-types';
 import { SyncClient } from './sync';
 import { loginViaBrowser } from './connect';
+import { normalizeServerUrl } from '../src/core/server-url';
 import { loadFx, saveFx, loadKey, loadReview, loadSettings, saveKey, saveReview, saveSettings } from './settings';
 
 const isMac = process.platform === 'darwin';
@@ -555,8 +556,8 @@ function registerIpc() {
   });
   ipcMain.handle('sync:login', async (_e, url: string) => {
     try {
-      const base = new URL(url.trim());
-      if (base.protocol !== 'https:' && base.hostname !== 'localhost' && base.hostname !== '127.0.0.1') throw new Error('Bitte eine https-Adresse verwenden.');
+      const base = new URL(normalizeServerUrl(url));
+      await sync.probe(base.origin); // erst prüfen, ob der Server erreichbar ist, dann den Browser öffnen
       const token = await loginViaBrowser(base.origin);
       await sync.connect(base.origin, token);
       void refreshReviewStatus();
@@ -674,6 +675,9 @@ function sanitize(p: Partial<Settings>): Partial<Settings> {
 }
 
 app.whenReady().then(async () => {
+  // Netzwerk über Chromium statt Node: nutzt System-Proxy und das Zertifikatslager des Betriebssystems
+  // (wichtig unter Windows mit Virenscannern oder Firmen-Proxys, sonst nur "fetch failed").
+  globalThis.fetch = net.fetch as unknown as typeof fetch;
   if (isMac) app.dock?.hide();
   settings = await loadSettings();
   // Frühere Versionen hatten einen einzigen Admin-Key: er gehört jetzt zum ersten Konto.

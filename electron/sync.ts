@@ -1,3 +1,5 @@
+import { explainNetError } from '../src/core/net-error';
+import { normalizeServerUrl } from '../src/core/server-url';
 import { app } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -73,15 +75,45 @@ export class SyncClient {
 
   private async req<T>(method: string, pathname: string, body?: unknown, url = this.p.url, token = this.token, timeout = 60_000): Promise<T> {
     if (!url || !token) throw new Error('Sync ist nicht eingerichtet.');
-    const res = await fetch(new URL(pathname, url), {
-      method,
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeout),
-    });
+    const target = new URL(pathname, url);
+    let res: Response;
+    try {
+      res = await fetch(target, {
+        method,
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(timeout),
+      });
+    } catch (err) {
+      throw new Error(explainNetError(err, target.host));
+    }
+    if (!(res.headers.get('content-type') ?? '').includes('json')) {
+      const moved = res.url && new URL(res.url).host !== target.host;
+      throw new Error(moved || res.status === 401 || res.status === 302
+        ? `${target.host} leitet die Sync-Schnittstelle auf eine Anmeldeseite um. /api/sync/* muss ohne Login erreichbar sein (siehe README).`
+        : `${target.host} ist kein AI-Usage-Analytics-Server (Antwort ${res.status}). Stimmt die Adresse?`);
+    }
     const data = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (!res.ok) throw new Error(data.error ?? `Server antwortet mit ${res.status}`);
     return data;
+  }
+
+  /** Ist unter dieser Adresse ein AI-Usage-Analytics-Server erreichbar? Wirft eine verständliche Meldung, wenn nicht. */
+  async probe(origin: string): Promise<void> {
+    const target = new URL('/api/health', origin);
+    let res: Response;
+    try {
+      res = await fetch(target, { signal: AbortSignal.timeout(15_000) });
+    } catch (err) {
+      throw new Error(explainNetError(err, target.host));
+    }
+    const data = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+    if (!res.ok || !data?.ok) {
+      const moved = res.url && new URL(res.url).host !== target.host;
+      throw new Error(moved
+        ? `${target.host} leitet auf eine Anmeldeseite um. /api/health und /api/sync/* müssen ohne Login erreichbar sein (siehe README).`
+        : `${target.host} ist kein AI-Usage-Analytics-Server (Antwort ${res.status}). Stimmt die Adresse?`);
+    }
   }
 
   /** Kann der eigene Server KI-Reviews über Claude Code ausführen? */
@@ -96,7 +128,7 @@ export class SyncClient {
 
   /** Prüft Adresse und Geräte-Code. Gibt den Gerätenamen zurück. */
   async connect(url: string, token: string): Promise<string> {
-    const clean = new URL(url);
+    const clean = new URL(normalizeServerUrl(url));
     if (clean.protocol !== 'https:' && clean.hostname !== 'localhost' && clean.hostname !== '127.0.0.1') {
       throw new Error('Bitte eine https-Adresse verwenden.');
     }
