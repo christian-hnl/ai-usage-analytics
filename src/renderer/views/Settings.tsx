@@ -118,16 +118,27 @@ export function SettingsPage({ state }: { state: AppState }) {
         </Row>
         <Row
           title="KI-Review (optional)"
-          desc={<>Normaler API-Key (<span className="code">sk-ant-api…</span>) aus der Claude Console. Nur wenn du unter Analyse auf „Review starten“ klickst, geht eine Stichprobe deiner Prompts an Claude. Das kostet ein paar Cent pro Review.</>}
+          desc="Nur wenn du unter Analyse auf „Review starten“ klickst, bewertet Claude eine Stichprobe deiner Prompts. Schlüssel, Tokens und E-Mail-Adressen werden vorher geschwärzt."
         >
-          {state.review.keyConfigured ? <span className="badge good">eingerichtet</span> : <span className="badge">nicht eingerichtet</span>}
+          <div className="segmented" role="group" aria-label="KI-Review über">
+            {([['local', 'Claude Code'], ['server', 'Eigener Server'], ['api', 'API-Key']] as const).map(([v, label]) => (
+              <button key={v} aria-pressed={s.reviewVia === v} onClick={() => void set({ reviewVia: v })}>{label}</button>
+            ))}
+          </div>
         </Row>
-        <div style={{ display: 'flex', gap: 8, padding: '4px 0 8px' }}>
-          <input className="input" type="password" style={{ flex: 1 }} placeholder={state.review.keyConfigured ? 'Neuen Key eintragen, um ihn zu ersetzen' : 'sk-ant-api…'}
-            value={rkey} onChange={(e) => setRkey(e.target.value)} autoComplete="off" spellCheck={false} />
-          <button className="btn primary" disabled={!rkey.trim() || busy} onClick={() => void saveReviewKey(rkey)}>{busy ? 'Prüfe …' : 'Speichern'}</button>
-          {state.review.keyConfigured && <button className="btn" disabled={busy} onClick={() => void saveReviewKey(null)}>Entfernen</button>}
+        <div className="small" style={{ padding: '0 0 10px', color: state.review.ready ? 'var(--good)' : 'var(--text-2)' }}>
+          {s.reviewVia === 'local' && <>Nutzt das Claude Code auf diesem Rechner mit deinem Claude-Abo, ohne Extrakosten. Die App liest dabei keinen Login. </>}
+          {s.reviewVia === 'server' && <>Dein eigener Server führt das Review mit Claude Code über dein Abo aus. Einrichten: README, Abschnitt „KI-Review über den Server“. </>}
+          {state.review.hint}
         </div>
+        {s.reviewVia === 'api' && <>
+          <div style={{ display: 'flex', gap: 8, padding: '4px 0 8px' }}>
+            <input className="input" type="password" style={{ flex: 1 }} placeholder={state.review.keyConfigured ? 'Neuen Key eintragen, um ihn zu ersetzen' : 'sk-ant-api…'}
+              value={rkey} onChange={(e) => setRkey(e.target.value)} autoComplete="off" spellCheck={false} aria-label="API-Key für das KI-Review" />
+            <button className="btn primary" disabled={!rkey.trim() || busy} onClick={() => void saveReviewKey(rkey)}>{busy ? 'Prüfe …' : 'Speichern'}</button>
+            {state.review.keyConfigured && <button className="btn" disabled={busy} onClick={() => void saveReviewKey(null)}>Entfernen</button>}
+          </div>
+        </>}
         {rkeyMsg && <div className="small" style={{ color: rkeyMsg.ok ? 'var(--good)' : 'var(--warn)' }}>{rkeyMsg.text}</div>}
       </div></div>
 

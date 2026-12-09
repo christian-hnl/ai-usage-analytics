@@ -51,7 +51,10 @@ function demoBridge(): TrackerApi {
   const withApi = params.has('api');
   const review: ReviewState = {
     keyConfigured: true,
-    estimate: { prompts: 30, inputTokens: 4200, costUsd: 0.08, model: 'claude-opus-5-5' },
+    via: 'local',
+    ready: true,
+    hint: 'Claude Code ist angemeldet. Das Review läuft über dein Claude-Abo, ohne Extrakosten.',
+    estimate: { prompts: 30, inputTokens: 4200, costUsd: 0, model: 'claude-opus-5-5' },
     preview: data.prompts.slice(0, 6),
     last: params.has('noreview') ? null : DEMO_REVIEW,
     running: false,

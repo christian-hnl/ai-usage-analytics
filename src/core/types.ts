@@ -250,6 +250,8 @@ export interface Settings {
   tools: { codex: boolean; gemini: boolean };
   /** Cursor-Admin-API: nur Ereignisse dieser E-Mail (sonst ganzes Team) */
   cursorEmail: string | null;
+  /** KI-Review über API-Key, Claude Code auf diesem Rechner oder Claude Code auf dem eigenen Server */
+  reviewVia: import('./review-types').ReviewVia;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -266,6 +268,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accountFilter: null,
   tools: { codex: true, gemini: true },
   cursorEmail: null,
+  reviewVia: 'local',
 };
 
 /** Andere Anbieter: lokale Werkzeuge und Organisations-APIs. */

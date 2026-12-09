@@ -2,17 +2,20 @@
 
 <h1 align="center">AI Usage Analytics</h1>
 
-Eine schlanke Menüleisten-App für **macOS** und **Windows**, die zeigt, wie viel du mit KI-Coding-Tools verbrauchst und wie effizient du dabei arbeitest. Heute mit Claude Code und der Anthropic-API, weitere Anbieter folgen. Kein offizielles Produkt von Anthropic.
+Eine schlanke Menüleisten-App für **macOS** und **Windows**, die zeigt, wie viel du mit KI-Coding-Tools verbrauchst und wie effizient du dabei arbeitest. Mit Claude Code, Codex, Gemini CLI und Cursor sowie den API-Organisationen von Anthropic und OpenAI. Kein offizielles Produkt von Anthropic, OpenAI, Google oder Cursor.
 
 - **Menüleiste / Infobereich:** Die heutigen Kosten stehen direkt neben dem Symbol (macOS). Ein Klick öffnet ein kompaktes Popover.
 - **Popover:** Kosten von heute im Vergleich zu gestern, ein Verlauf über 14 Tage, das aktuelle **5-Stunden-Fenster** mit Tempo und Prognose sowie Effizienz-Score und wichtigster Tipp.
 - **Dashboard:** Übersicht, Projekte, Sessions, API-Organisation und Einstellungen, dazu:
   - **Statistik** mit frei wählbarem Zeitraum (Heute, 7, 30, 90 Tage, dieses Jahr, **seit Beginn** oder eigener Zeitraum): Kosten nach Modell, Tokens nach Art, Arbeitszeiten als Heatmap, Modelle, Tools mit Fehlerquote, Sessionlängen, Prompts und Steuerung, jeweils mit Vergleich zum Vorzeitraum.
   - **Analyse**: 17 Prüfpunkte in sieben Bereichen (Kontext, Cache, Modellwahl, Prompts, Steuerung, Tools, Kostenverlauf), jeder mit Messwert, konkretem Verbesserungsvorschlag, geschätzter Ersparnis und Quelle. Jeder Punkt ist gekennzeichnet als *Empfehlung von Anthropic* oder *Faustregel dieser App*. Hintergrund in [docs/best-practices.md](docs/best-practices.md).
-  - **KI-Review (optional):** Auf Knopfdruck bewertet Claude eine Stichprobe von bis zu 30 deiner Prompts und zeigt Vorher-Nachher-Beispiele. Die Kosten (meist wenige Cent) stehen vor dem Senden da.
+  - **KI-Review (optional):** Auf Knopfdruck bewertet Claude eine Stichprobe von bis zu 30 deiner Prompts und zeigt Vorher-Nachher-Beispiele. Wahlweise über Claude Code mit deinem Abo, über deinen eigenen Server oder mit einem API-Key (siehe [KI-Review](#ki-review)).
 - **Datenquellen:**
   1. **Claude Code (lokal, automatisch):** liest die Transkripte unter `~/.claude/projects` und `~/.config/claude/projects` (bzw. `CLAUDE_CONFIG_DIR`). Dafür sind kein Konto und kein Key nötig, und es verlässt nichts deinen Rechner.
-  2. **Anthropic-API (optional):** echte Kosten und Tokens deiner Organisation über die [Usage and Cost Analytics API](https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api) mit einem Admin-API-Key. Der Key wird über den System-Schlüsselbund verschlüsselt (Keychain bzw. DPAPI).
+  2. **Codex und Gemini CLI (lokal, automatisch):** liest `~/.codex/sessions` (bzw. `CODEX_HOME`) und `~/.gemini/tmp`. Gezählt werden nur die Token-Angaben, keine Prompt-Texte. Kosten als API-Gegenwert nach den Listenpreisen von OpenAI bzw. Google.
+  3. **Cursor-Team (optional):** echte berechnete Kosten über die [Admin-API](https://cursor.com/docs/account/teams/admin-api) (nur Team- und Business-Konten), stündlich, auf Wunsch nur für deine E-Mail.
+  4. **OpenAI-Organisation (optional):** echte Kosten und Tokens über die Usage- und Costs-API mit einem Admin-Key. Erscheint wie die Anthropic-API unter API-Organisation, getrennt von Codex, damit nichts doppelt zählt.
+  5. **Anthropic-API (optional):** echte Kosten und Tokens deiner Organisation über die [Usage and Cost Analytics API](https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api) mit einem Admin-API-Key. Der Key wird über den System-Schlüsselbund verschlüsselt (Keychain bzw. DPAPI).
 - **Extras:** Tagesbudget mit Mitteilung, Euro oder Dollar, Start beim Anmelden, helles und dunkles Design.
 
 Die Oberfläche ist auf Deutsch.
@@ -32,6 +35,18 @@ Die App braucht kein Konto: Sie liest die lokalen Claude-Code-Logs. API-Key, Abo
 - **Mehrere Claude-Konten:** Unter Einstellungen → Claude-Konten wählst du pro Konto frei, welche Quellen es nutzt: **Lokal** (Claude-Code-Logs, optional mit eigenem `CLAUDE_CONFIG_DIR`), **Abo** (5-Stunden- und Wochenlimits von Pro/Max) und **API** (Kosten der Organisation per Admin-Key). Oben rechts filterst du alle Ansichten auf ein Konto.
 - **Abo-Limits:** Claude Code gibt die 5-Stunden- und Wochenlimits offiziell an seine [Statuszeile](https://code.claude.com/docs/en/statusline) weiter. Mit **Abo verbinden** trägt die App ein kleines Skript als Statuszeile in die `settings.json` von Claude Code ein (eine vorhandene Statuszeile wird weiter angezeigt, **Trennen** stellt sie wieder her). Das Skript legt nur die Limit-Werte in einer Datei ab, die App liest sie. Die App liest keinen Login und kein Token, denn Anthropic erlaubt Drittanbietern weder einen Claude-Login noch die Nutzung von Claude-Tokens ([Richtlinie](https://code.claude.com/docs/en/legal-and-compliance)). Die Werte aktualisieren sich nach jeder Antwort, solange Claude Code läuft.
 - **Kurse zum Zeitpunkt der Nutzung:** In Euro rechnet jeder Eintrag mit dem EZB-Referenzkurs seines Tages ([frankfurter.dev](https://frankfurter.dev)), nicht mit dem heutigen. An Wochenenden und Feiertagen gilt der letzte Kurs davor. Modellpreise haben ein Gültigkeitsdatum (`PRICE_HISTORY` in `src/core/pricing.ts`), damit spätere Preisänderungen alte Kosten nicht verändern.
+
+## KI-Review
+
+Drei Wege, unter Einstellungen → Analyse → KI-Review wählbar. Auf allen dreien werden Schlüssel, Tokens, Passwörter und E-Mail-Adressen vorher geschwärzt, und es gehen höchstens 30 gekürzte Prompts hinaus, nur wenn du auf „Review starten“ klickst.
+
+- **Claude Code (Standard):** Die App ruft das auf deinem Rechner installierte Claude Code auf (`claude -p`), angemeldet mit deinem Claude-Abo. Keine Extrakosten. Claude Code läuft dabei abgeschottet: leerer Ordner, keine Werkzeuge, keine MCP-Server, keine gespeicherte Sitzung. Die App liest keinen Login und kein Token, Claude Code meldet sich selbst an.
+- **Eigener Server:** Dein Server führt dasselbe aus, praktisch für Rechner ohne Claude Code. Nur deine verbundenen Geräte dürfen es nutzen, höchstens 10 Reviews am Tag (`REVIEW_PER_DAY`), eines gleichzeitig. Prompts werden auf dem Server weder gespeichert noch geloggt.
+- **API-Key:** Normaler API-Key aus der Claude Console, ein paar Cent pro Review.
+
+**Server einrichten:** `REVIEW=1 sh install.sh` (oder einfach `install.sh` erneut ausführen und mit „j“ antworten). Das Skript fragt nach einem Token, das du auf deinem eigenen Rechner mit `claude setup-token` erzeugst, und legt es nur in `.env` (Rechte 600) ab. Von Hand: `REVIEW_VIA_CLAUDE=1` und `CLAUDE_CODE_OAUTH_TOKEN=…` in die `.env`. Danach in der App „Eigener Server“ wählen.
+
+**Wichtig:** Anthropic erlaubt, das unveränderte Claude Code mit dem eigenen Abo zu nutzen, aber nicht, Anfragen anderer Leute über ein Abo zu leiten ([Richtlinie](https://code.claude.com/docs/en/legal-and-compliance)). Die Abo-Limits gelten für gewöhnliche, persönliche Nutzung. Schalte das Server-Review deshalb nur für dich selbst ein, nicht für einen Server, den andere mitbenutzen.
 
 ## Screenshots
 
@@ -135,9 +150,10 @@ Die lokale Auswertung läuft vollständig auf deinem Rechner. Die App baut nur i
 
 1. **Euro-Kurse:** Bei Anzeige in Euro holt sie die EZB-Tageskurse von `api.frankfurter.dev` (ohne Daten von dir).
 2. **Admin-Key eingetragen:** Nutzungs- und Kostendaten deiner Organisation werden von `api.anthropic.com` abgerufen.
-3. **KI-Review:** Nur wenn du einen API-Key einträgst **und** auf „Review starten“ klickst, geht eine Stichprobe deiner Prompts an `api.anthropic.com`. Vorher siehst du Anzahl, Kosten und auf Wunsch genau den Text. API-Schlüssel, Tokens, Passwörter und E-Mail-Adressen werden vorher geschwärzt. Gespeichert wird nur das Ergebnis.
+3. **KI-Review:** Nur wenn du auf „Review starten“ klickst, geht eine Stichprobe deiner Prompts an Claude: über Claude Code auf deinem Rechner, über deinen eigenen Server oder an `api.anthropic.com`. Vorher siehst du Anzahl, Kosten und auf Wunsch genau den Text. API-Schlüssel, Tokens, Passwörter und E-Mail-Adressen werden vorher geschwärzt. Gespeichert wird nur das Ergebnis.
 4. **Sync:** Nur wenn du einen eigenen Server einträgst, gehen Nutzungsdaten (ohne Prompt-Texte) dorthin.
-5. **Updates:** Alle 6 Stunden fragt die App bei `api.github.com` bzw. `github.com` nach der neuesten Version (ohne Daten von dir) und lädt unter Windows das Update von dort.
+5. **Weitere Anbieter:** Mit Admin-Key holt die App Nutzungsdaten von `api.openai.com` bzw. `api.cursor.com`. Codex und Gemini CLI werden nur lokal gelesen.
+6. **Updates:** Alle 6 Stunden fragt die App bei `api.github.com` bzw. `github.com` nach der neuesten Version (ohne Daten von dir) und lädt unter Windows das Update von dort.
 
 Alle Keys werden über den System-Schlüsselbund verschlüsselt (Keychain bzw. DPAPI). Es gibt keine Telemetrie.
 

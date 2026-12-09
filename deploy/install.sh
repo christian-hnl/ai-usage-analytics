@@ -2,6 +2,7 @@
 # AI Usage Analytics selbst hosten – ein Befehl auf einem Server mit Docker:
 #   curl -fsSL https://raw.githubusercontent.com/christian-hnl/ai-usage-analytics/main/deploy/install.sh | sh
 # Ohne Rückfragen: DOMAIN=tracker.example.com sh install.sh
+# KI-Review über dein Claude-Abo einschalten (auch später, erneut ausführen): REVIEW=1 sh install.sh
 set -eu
 REPO=https://raw.githubusercontent.com/christian-hnl/ai-usage-analytics/main/deploy
 DIR=${TRACKER_DIR:-$HOME/ai-usage-analytics}
@@ -29,6 +30,34 @@ else
   NEW=0
 fi
 
+chmod 600 .env
+
+# Optional: KI-Review über Claude Code auf diesem Server, mit DEINEM Claude-Abo (nur für dich, nicht für andere).
+# Das Token erzeugst du auf deinem Rechner mit `claude setup-token`; es steht danach nur in .env (Rechte 600).
+if [ -z "${REVIEW:-}" ] && [ -r /dev/tty ]; then
+  if ! grep -q '^REVIEW_VIA_CLAUDE=1' .env; then
+    printf 'KI-Review über dein Claude-Abo auf diesem Server einschalten? [j/N] '
+    read -r ANTWORT </dev/tty || ANTWORT=n
+    case "$ANTWORT" in j|J|y|Y|ja|Ja) REVIEW=1 ;; *) REVIEW=0 ;; esac
+  fi
+fi
+if [ "${REVIEW:-0}" = 1 ]; then
+  if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+    echo "Auf deinem eigenen Rechner ausführen: claude setup-token"
+    printf 'Dann das Token hier einfügen (Eingabe bleibt unsichtbar): '
+    stty -echo </dev/tty 2>/dev/null || true
+    read -r CLAUDE_CODE_OAUTH_TOKEN </dev/tty
+    stty echo </dev/tty 2>/dev/null || true
+    echo
+  fi
+  case "$CLAUDE_CODE_OAUTH_TOKEN" in sk-ant-*) ;; *) echo "Das sieht nicht wie ein Claude-Token aus (sk-ant-…). KI-Review bleibt aus."; CLAUDE_CODE_OAUTH_TOKEN="" ;; esac
+  if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+    grep -v -e '^REVIEW_VIA_CLAUDE=' -e '^CLAUDE_CODE_OAUTH_TOKEN=' .env > .env.neu || true
+    printf 'REVIEW_VIA_CLAUDE=1\nCLAUDE_CODE_OAUTH_TOKEN=%s\n' "$CLAUDE_CODE_OAUTH_TOKEN" >> .env.neu
+    chmod 600 .env.neu && mv .env.neu .env
+  fi
+fi
+
 docker compose pull
 docker compose up -d
 
@@ -51,4 +80,5 @@ if [ "$NEW" = 1 ]; then
   echo "Passwort fürs Web (steht auch in $DIR/.env): $PW"
 fi
 echo "In der Desktop-App: Einstellungen → Synchronisieren → https://$DOMAIN → Im Browser verbinden."
+if grep -q '^REVIEW_VIA_CLAUDE=1' .env; then echo "KI-Review: an. In der App unter Einstellungen → Analyse → KI-Review „Eigener Server“ wählen."; fi
 if [ "$AUTO" = 1 ]; then echo "Updates: automatisch jede Nacht um 4:17 ($DIR/update.sh)."; else echo "Update: $DIR/update.sh"; fi

@@ -19,6 +19,8 @@ import { check as checkUpdate, initUpdates, installNow, updateState } from './up
 import { accountRoots, LogStore } from './logs';
 import { connect as connectStatusline, disconnect as disconnectStatusline, initStatusline, isConnected, readLimits, statuslineDir } from './statusline';
 import { estimate, runReview, sample, testApiKey } from './review';
+import { claudeStatus, reviewViaClaudeCode } from '../src/core/claude-code';
+import type { ReviewVia } from '../src/core/review-types';
 import { SyncClient } from './sync';
 import { loginViaBrowser } from './connect';
 import { loadFx, saveFx, loadKey, loadReview, loadSettings, saveKey, saveReview, saveSettings } from './settings';
@@ -49,7 +51,10 @@ let cursorState = { error: null as string | null, fetchedAt: null as number | nu
 const CURSOR_INTERVAL = 60 * 60_000;
 const sync = new SyncClient();
 let apiEntries: UsageEntry[] = [];
-let review: ReviewState = { keyConfigured: false, estimate: null, preview: [], last: null, running: false, error: null };
+let review: ReviewState = { keyConfigured: false, via: 'local', ready: false, hint: null, estimate: null, preview: [], last: null, running: false, error: null };
+/** Zuletzt geprüfter Zustand von Claude Code (lokal) und vom Server-Review */
+let localClaude: { found: boolean; loggedIn: boolean } | null = null;
+let serverReview: { enabled: boolean; left: number; error?: string } | null = null;
 let local: Snapshot;
 let api: ApiSnapshot;
 let budgetNotifiedFor = '';
@@ -296,9 +301,41 @@ function reviewSample(): string[] {
   return sample(store.recentPrompts(r.start, r.end, 200));
 }
 
+function viaStatus(via: ReviewVia): { ready: boolean; hint: string | null } {
+  if (via === 'api') return { ready: !!apiKey, hint: apiKey ? 'API-Key ist eingerichtet. Jedes Review kostet ein paar Cent.' : 'Trag unten einen API-Key ein.' };
+  if (via === 'local') {
+    if (!localClaude) return { ready: false, hint: 'Prüfe Claude Code …' };
+    if (!localClaude.found) return { ready: false, hint: 'Claude Code ist auf diesem Rechner nicht installiert.' };
+    return localClaude.loggedIn
+      ? { ready: true, hint: 'Claude Code ist angemeldet. Das Review läuft über dein Claude-Abo, ohne Extrakosten.' }
+      : { ready: false, hint: 'Claude Code ist nicht angemeldet. Einmal `claude` starten und anmelden.' };
+  }
+  if (!sync.configured) return { ready: false, hint: 'Verbinde zuerst unter Synchronisieren deinen Server.' };
+  if (!serverReview) return { ready: false, hint: 'Prüfe den Server …' };
+  if (serverReview.error) return { ready: false, hint: serverReview.error };
+  if (!serverReview.enabled) return { ready: false, hint: 'Auf deinem Server ist das KI-Review aus (REVIEW_VIA_CLAUDE=1, siehe README).' };
+  return serverReview.left > 0
+    ? { ready: true, hint: `Dein Server führt das Review mit Claude Code über dein Abo aus. Heute noch ${serverReview.left} möglich.` }
+    : { ready: false, hint: 'Tageslimit deines Servers erreicht.' };
+}
+
 function reviewState(): ReviewState {
-  const preview = apiKey ? reviewSample() : [];
-  return { ...review, keyConfigured: !!apiKey, preview, estimate: preview.length ? estimate(preview) : null };
+  const via = settings.reviewVia;
+  const st = viaStatus(via);
+  const preview = st.ready ? reviewSample() : [];
+  const est = preview.length ? estimate(preview) : null;
+  return { ...review, via, ...st, keyConfigured: !!apiKey, preview, estimate: est && via !== 'api' ? { ...est, costUsd: 0 } : est };
+}
+
+/** Prüft den gewählten Review-Weg (Claude Code lokal bzw. Server). */
+async function refreshReviewStatus() {
+  if (settings.reviewVia === 'local') localClaude = await claudeStatus().catch(() => ({ found: false, loggedIn: false }));
+  if (settings.reviewVia === 'server') {
+    serverReview = sync.configured
+      ? await sync.reviewStatus().catch((err) => ({ enabled: false, left: 0, error: `Server nicht erreichbar: ${err instanceof Error ? err.message : String(err)}` }))
+      : null;
+  }
+  broadcast();
 }
 
 async function refreshLocal() {
@@ -446,6 +483,7 @@ function registerIpc() {
     if (hasApi() && apiDays(settings.range) > oldApiDays) void refreshApi();
     if (patch.extraPaths || analyzeChanged || patch.tools) void refreshLocal();
     if (patch.cursorEmail !== undefined) void refreshCursor();
+    if (patch.reviewVia) void refreshReviewStatus();
     return state();
   });
   ipcMain.handle('reviewkey:set', async (_e, key: string | null) => {
@@ -459,7 +497,8 @@ function registerIpc() {
     return { ok: true, error: null };
   });
   ipcMain.handle('review:run', async () => {
-    if (!apiKey || review.running) return state();
+    const via = settings.reviewVia;
+    if (!viaStatus(via).ready || review.running) return state();
     const prompts = reviewSample();
     if (!prompts.length) {
       review = { ...review, error: 'Im gewählten Zeitraum gibt es keine Prompts für ein Review.' };
@@ -469,13 +508,20 @@ function registerIpc() {
     review = { ...review, running: true, error: null };
     broadcast();
     try {
-      const result = await runReview(apiKey, prompts);
+      let result: PromptReview;
+      if (via === 'api') result = { ...(await runReview(apiKey!, prompts)), via };
+      else {
+        const r = via === 'local' ? await reviewViaClaudeCode(prompts) : await sync.runRemoteReview(prompts);
+        // Über das Abo fallen keine Extrakosten an
+        result = { createdAt: Date.now(), via, model: r.model, prompts: prompts.length, costUsd: 0, ...r.output };
+      }
       review = { ...review, running: false, last: result };
       await saveReview(result);
       void sync.pushReview(result);
     } catch (err) {
       review = { ...review, running: false, error: err instanceof Error ? err.message : String(err) };
     }
+    if (via !== 'api') void refreshReviewStatus();
     broadcast();
     return state();
   });
@@ -483,6 +529,7 @@ function registerIpc() {
     try {
       if (url && token) {
         await sync.connect(url.trim(), token.trim());
+        void refreshReviewStatus();
         try {
           await saveKey('sync', token.trim());
         } catch (err) {
@@ -507,6 +554,7 @@ function registerIpc() {
       if (base.protocol !== 'https:' && base.hostname !== 'localhost' && base.hostname !== '127.0.0.1') throw new Error('Bitte eine https-Adresse verwenden.');
       const token = await loginViaBrowser(base.origin);
       await sync.connect(base.origin, token);
+      void refreshReviewStatus();
       try {
         await saveKey('sync', token);
       } catch (err) {
@@ -614,6 +662,7 @@ function sanitize(p: Partial<Settings>): Partial<Settings> {
   }
   if (p.accountFilter === null || typeof p.accountFilter === 'string') out.accountFilter = p.accountFilter;
   if (Array.isArray(p.extraPaths)) out.extraPaths = p.extraPaths.filter((x) => typeof x === 'string').slice(0, 10);
+  if (p.reviewVia === 'api' || p.reviewVia === 'local' || p.reviewVia === 'server') out.reviewVia = p.reviewVia;
   if (p.tools && typeof p.tools === 'object') out.tools = { codex: p.tools.codex !== false, gemini: p.tools.gemini !== false };
   if (p.cursorEmail === null || (typeof p.cursorEmail === 'string' && p.cursorEmail.length < 200)) out.cursorEmail = p.cursorEmail?.trim() || null;
   return out;
@@ -651,6 +700,7 @@ app.whenReady().then(async () => {
   await refreshLocal();
   void refreshApi();
   void refreshCursor();
+  void refreshReviewStatus();
   void refreshFx();
   void refreshLimits();
   setInterval(() => void refreshFx(), 30 * 60_000);
@@ -658,6 +708,7 @@ app.whenReady().then(async () => {
   setInterval(() => void refreshLocal(), LOCAL_INTERVAL);
   setInterval(() => void refreshApi(), API_INTERVAL);
   setInterval(() => void refreshCursor(), CURSOR_INTERVAL);
+  setInterval(() => void refreshReviewStatus(), 10 * 60_000);
   void runSync();
   setInterval(() => void runSync(), SYNC_INTERVAL);
   if (process.env.CUT_OPEN_DASHBOARD) openDashboard();

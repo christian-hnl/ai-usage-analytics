@@ -71,17 +71,27 @@ export class SyncClient {
     };
   }
 
-  private async req<T>(method: string, pathname: string, body?: unknown, url = this.p.url, token = this.token): Promise<T> {
+  private async req<T>(method: string, pathname: string, body?: unknown, url = this.p.url, token = this.token, timeout = 60_000): Promise<T> {
     if (!url || !token) throw new Error('Sync ist nicht eingerichtet.');
     const res = await fetch(new URL(pathname, url), {
       method,
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(timeout),
     });
     const data = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (!res.ok) throw new Error(data.error ?? `Server antwortet mit ${res.status}`);
     return data;
+  }
+
+  /** Kann der eigene Server KI-Reviews über Claude Code ausführen? */
+  async reviewStatus(): Promise<{ enabled: boolean; left: number }> {
+    return this.req<{ enabled: boolean; left: number }>('GET', '/api/sync/review/status');
+  }
+
+  /** KI-Review auf dem eigenen Server ausführen (dauert bis zu einigen Minuten). */
+  async runRemoteReview(prompts: string[]): Promise<{ model: string; costUsd: number; output: import('../src/core/review-prompt').ReviewOutput }> {
+    return this.req('POST', '/api/sync/review/run', { prompts }, this.p.url, this.token, 5 * 60_000);
   }
 
   /** Prüft Adresse und Geräte-Code. Gibt den Gerätenamen zurück. */

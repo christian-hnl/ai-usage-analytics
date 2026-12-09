@@ -3,6 +3,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { secureHeaders } from 'hono/secure-headers';
 import { cleanLimits } from '../src/core/limits';
+import { limitPrompts } from '../src/core/review-prompt';
+import type { ClaudeCodeResult } from '../src/core/claude-code';
 import type { SubscriptionLimits, UsageEntry, UsageEvent } from '../src/core/types';
 import { checkPassword, checkProxySecret, createSession, SESSION_COOKIE, SESSION_DAYS, verifySession } from './auth';
 import type { Device, Store } from './store';
@@ -16,6 +18,11 @@ export interface AppOptions {
    * zusammen mit Remote-User, gilt die Anfrage als angemeldet (der Proxy hat den Login schon geprüft).
    */
   proxySecret?: string;
+  /**
+   * Optional: KI-Review über Claude Code auf diesem Server (eigenes Claude-Abo des Server-Betreibers).
+   * Nur angemeldete Geräte dürfen es nutzen, höchstens `perDay` Läufe am Tag und einer gleichzeitig.
+   */
+  review?: { run: (prompts: string[]) => Promise<ClaudeCodeResult>; perDay: number };
 }
 
 type Vars = { device: Device };
@@ -171,6 +178,42 @@ export function createApp(store: Store, opts: AppOptions) {
     if (!body || typeof body !== 'object' || typeof (body as { score?: unknown }).score !== 'number') return c.json({ error: 'Ungültige Daten.' }, 400);
     store.setMeta('review', JSON.stringify(body));
     return c.json({ ok: true });
+  });
+
+  // KI-Review über Claude Code auf dem Server. Prompts werden weder gespeichert noch geloggt.
+  let reviewBusy = false;
+  let reviewDay = '';
+  let reviewCount = 0;
+  app.get('/api/sync/review/status', requireDevice, (c) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const used = reviewDay === today ? reviewCount : 0;
+    return c.json({ enabled: !!opts.review, left: opts.review ? Math.max(0, opts.review.perDay - used) : 0 });
+  });
+  app.post('/api/sync/review/run', requireDevice, bodyLimit({ maxSize: 128 * 1024 }), async (c) => {
+    if (!opts.review) return c.json({ error: 'Das KI-Review ist auf diesem Server nicht eingeschaltet.' }, 404);
+    const today = new Date().toISOString().slice(0, 10);
+    if (reviewDay !== today) {
+      reviewDay = today;
+      reviewCount = 0;
+    }
+    if (reviewCount >= opts.review.perDay) return c.json({ error: `Tageslimit von ${opts.review.perDay} Reviews erreicht.` }, 429);
+    if (reviewBusy) return c.json({ error: 'Es läuft gerade schon ein Review.' }, 429);
+    const body = (await c.req.json().catch(() => null)) as { prompts?: unknown } | null;
+    const prompts = limitPrompts(body?.prompts);
+    if (!prompts.length) return c.json({ error: 'Keine Prompts übergeben.' }, 400);
+    reviewBusy = true;
+    reviewCount++;
+    try {
+      const r = await opts.review.run(prompts);
+      return c.json({ ok: true, model: r.model, costUsd: r.costUsd, output: r.output });
+    } catch (err) {
+      // Nur die Fehlermeldung, nie die Prompts
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('KI-Review:', msg);
+      return c.json({ error: msg }, 502);
+    } finally {
+      reviewBusy = false;
+    }
   });
 
   // Abo-Limits der Konten dieses Geräts (ersetzt die vorherigen)

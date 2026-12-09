@@ -80,7 +80,7 @@ export function webBridge(): TrackerApi {
 
   const make = (): AppState => {
     const now = Date.now();
-    const reviewState: ReviewState = { keyConfigured: false, estimate: null, preview: [], last: review, running: false, error: null };
+    const reviewState: ReviewState = { keyConfigured: false, via: 'api', ready: false, hint: null, estimate: null, preview: [], last: review, running: false, error: null };
     const mon = moneyState(settings, fx);
     const f = settings.accountFilter;
     const pick = <T extends { account?: string }>(l: T[]) => (f ? l.filter((e) => e.account === f) : l);

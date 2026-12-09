@@ -12,6 +12,11 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data WEB_ROOT=/app/dist-web NODE_NO_WARNINGS=1
 COPY --from=build /app/dist-server ./dist-server
 COPY --from=build /app/dist-web ./dist-web
+# Claude Code für das optionale KI-Review über das eigene Claude-Abo (REVIEW_VIA_CLAUDE=1, siehe README).
+# Ohne diesen Schalter wird es nie aufgerufen.
+ARG CLAUDE_CODE=1
+RUN if [ "$CLAUDE_CODE" = "1" ]; then npm install -g @anthropic-ai/claude-code && npm cache clean --force; fi
+ENV DISABLE_AUTOUPDATER=1 DISABLE_TELEMETRY=1 CLAUDE_CODE_SKIP_PROMPT_HISTORY=1
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

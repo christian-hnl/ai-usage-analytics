@@ -1,5 +1,5 @@
 import { app, safeStorage } from 'electron';
-import { promises as fs } from 'node:fs';
+import { existsSync, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_SETTINGS, type Settings } from '../src/core/types';
 
@@ -16,6 +16,8 @@ export async function loadSettings(): Promise<Settings> {
     delete raw.rangeDays;
     const s = { ...DEFAULT_SETTINGS, ...raw } as Settings;
     s.tools = { ...DEFAULT_SETTINGS.tools, ...(raw.tools ?? {}) };
+    // Wer schon einen API-Key für das Review hatte, behält diesen Weg.
+    if (!['api', 'local', 'server'].includes(raw.reviewVia)) s.reviewVia = existsSync(keyFile('api')) ? 'api' : 'local';
     if (!Array.isArray(s.accounts) || !s.accounts.length) s.accounts = DEFAULT_SETTINGS.accounts;
     return s;
   } catch {
