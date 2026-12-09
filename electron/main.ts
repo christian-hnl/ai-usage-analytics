@@ -1,7 +1,7 @@
 import {
   app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, Notification, screen, shell, Tray,
 } from 'electron';
-import { promises as fs, watch } from 'node:fs';
+import { existsSync, promises as fs, watch } from 'node:fs';
 import path from 'node:path';
 import { buildApiSnapshot, buildSnapshot, emptyApiSnapshot, firstTimestamp } from '../src/core/aggregate';
 import { formatMoney } from '../src/core/format';
@@ -47,6 +47,11 @@ let fxCheckedAt = 0;
 const FX_INTERVAL = 6 * 3_600_000;
 let scanning = false;
 
+// Umbenennung (früher „Claude Usage Tracker“): vorhandene Einstellungen, Konten und Sync-Stand weiter nutzen
+{
+  const legacy = path.join(app.getPath('appData'), 'Claude Usage Tracker');
+  if (existsSync(legacy)) app.setPath('userData', legacy);
+}
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => openDashboard());
 
@@ -130,7 +135,7 @@ function openDashboard(view?: string) {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    title: 'Claude Usage Tracker',
+    title: 'AI Usage Analytics',
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 18, y: 18 },
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#111113' : '#f7f7f8',
@@ -153,7 +158,7 @@ function createTray() {
   const img = nativeImage.createFromPath(resource('tray', isMac ? 'trayTemplate.png' : 'tray.png'));
   if (isMac) img.setTemplateImage(true);
   tray = new Tray(img);
-  tray.setToolTip('Claude Usage Tracker');
+  tray.setToolTip('AI Usage Analytics');
   tray.on('click', togglePopover);
   tray.on('right-click', () => {
     tray?.popUpContextMenu(

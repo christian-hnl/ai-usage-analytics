@@ -20,7 +20,7 @@ export function Popover({ state }: { state: AppState }) {
   return (
     <div className="pop">
       <div className="pop-head">
-        <div className="title"><span style={{ color: 'var(--accent)', display: 'inline-flex' }}><Logo /></span> Usage Tracker</div>
+        <div className="title"><span style={{ color: 'var(--accent)', display: 'inline-flex' }}><Logo /></span> AI Usage Analytics</div>
         <div style={{ display: 'flex', gap: 2 }}>
           <button className="icon-btn" title="Aktualisieren" onClick={() => void bridge.refresh()}><Refresh /></button>
           <button className="icon-btn" title="Dashboard öffnen" onClick={() => void bridge.openDashboard()}><Expand /></button>

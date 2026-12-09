@@ -49,7 +49,7 @@ export function NoData({ state, go }: { state?: AppState; go?: (p: string) => vo
     <div className="card onboard">
       <Logo size={64} />
       <div>
-        <h2>Willkommen beim Usage Tracker</h2>
+        <h2>Willkommen bei AI Usage Analytics</h2>
         <p>Die App liest die Daten, die Claude Code ohnehin auf deinem Rechner speichert. Es gibt kein Konto und keine Anmeldung. Drei Schritte, die meisten optional:</p>
         <div className="steps">
           <div className="step">

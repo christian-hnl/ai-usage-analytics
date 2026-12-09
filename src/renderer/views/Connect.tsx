@@ -29,7 +29,7 @@ export function ConnectPage() {
   return (
     <div className="login">
       <div className="card login-card">
-        <div className="brand" style={{ padding: 0, marginBottom: 8 }}><Logo size={22} /> Usage Tracker</div>
+        <div className="brand" style={{ padding: 0, marginBottom: 8 }}><Logo size={22} /> AI Usage Analytics</div>
         {!valid ? (
           <p className="muted">Dieser Link ist unvollständig. Starte die Verbindung bitte erneut in der Desktop-App unter Einstellungen → Synchronisieren.</p>
         ) : done ? (

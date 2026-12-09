@@ -45,4 +45,4 @@ if ! cmp -s "$neu" "$site"; then
 	fi
 	rm -f "$site.alt"
 fi
-echo "Claude Usage Tracker aktualisiert: $(git rev-parse --short HEAD 2>/dev/null || echo ?)"
+echo "AI Usage Analytics aktualisiert: $(git rev-parse --short HEAD 2>/dev/null || echo ?)"

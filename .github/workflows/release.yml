@@ -91,5 +91,5 @@ jobs:
         run: |
           TAG="$GITHUB_REF_NAME"
           if [ "$GITHUB_REF_TYPE" != "tag" ]; then TAG="v$(node -p "require('./package.json').version")"; fi
-          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Claude Usage Tracker $TAG" \
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "AI Usage Analytics $TAG" \
             --notes "Installer für macOS (.dmg, Apple Silicon und Intel) und Windows (.exe). Noch nicht von Apple bzw. Microsoft signiert: Hinweise zum ersten Start stehen in der README."

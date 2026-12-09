@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Sicherheitslücke melden (privat)
-    url: https://github.com/christian-hnl/claude-usage-tracker/security/advisories/new
+    url: https://github.com/christian-hnl/ai-usage-analytics/security/advisories/new
     about: Bitte nicht öffentlich melden.

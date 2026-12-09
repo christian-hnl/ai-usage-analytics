@@ -1,10 +1,10 @@
 {
-  "name": "claude-usage-tracker",
-  "productName": "Claude Usage Tracker",
+  "name": "ai-usage-analytics",
+  "productName": "AI Usage Analytics",
   "version": "0.5.0",
   "description": "Menüleisten-App für macOS und Windows, die Claude-Code-Nutzung, Kosten und Effizienz lokal auswertet.",
   "main": "dist-electron/main.cjs",
-  "author": "Claude Usage Tracker contributors",
+  "author": "AI Usage Analytics contributors",
   "license": "MIT",
   "private": true,
   "scripts": {
@@ -22,8 +22,8 @@
     "serve:web": "npm run build:server && cross-env APP_PASSWORD=bitte-lokal-aendern INSECURE_COOKIES=1 DATA_DIR=.data node dist-server/index.mjs"
   },
   "build": {
-    "appId": "io.github.claude-usage-tracker",
-    "productName": "Claude Usage Tracker",
+    "appId": "io.github.ai-usage-analytics",
+    "productName": "AI Usage Analytics",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -78,7 +78,7 @@
       "runAfterFinish": true
     },
     "dmg": {
-      "title": "Claude Usage Tracker",
+      "title": "AI Usage Analytics",
       "contents": [
         {
           "x": 150,
