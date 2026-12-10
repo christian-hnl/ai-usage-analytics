@@ -279,6 +279,8 @@ export interface ProviderState {
   gemini: { enabled: boolean; sessions: number };
   openai: { keyConfigured: boolean; error: string | null; fetchedAt: number | null };
   cursor: { keyConfigured: boolean; error: string | null; fetchedAt: number | null; email: string | null };
+  /** claude.ai-Chats aus Export und Browser-Erweiterung (Tokens geschätzt) */
+  claudeAi: { answers: number; conversations: number; importedAt: number | null; lastLive: number | null; paired: boolean };
 }
 
 export interface ApiSnapshot {

@@ -1,5 +1,5 @@
 import {
-  app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, screen, shell, Tray,
+  app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, screen, shell, Tray,
 } from 'electron';
 import { existsSync, promises as fs, watch } from 'node:fs';
 import path from 'node:path';
@@ -25,6 +25,8 @@ import { SyncClient } from './sync';
 import { loginViaBrowser } from './connect';
 import { normalizeServerUrl } from '../src/core/server-url';
 import { CODEX_ACCOUNT } from '../src/core/codex';
+import { CLAUDE_AI_ACCOUNT } from '../src/core/claude-ai';
+import { ChatStore, newPairCode, startChatReceiver } from './claude-ai';
 import { loadFx, saveFx, loadKey, loadReview, loadSettings, saveKey, saveReview, saveSettings } from './settings';
 
 const isMac = process.platform === 'darwin';
@@ -45,6 +47,9 @@ const LIMITS_INTERVAL = 60_000;
 let apiKey: string | null = null;
 const store = new LogStore();
 const tools = new ToolStore();
+const chats = new ChatStore(() => app.getPath('userData'), () => { rebuildLocal(); broadcast(); });
+let chatPair: string | null = null;
+let chatReceiver: import('node:http').Server | null = null;
 let openaiKey: string | null = null;
 let openaiState = { error: null as string | null, fetchedAt: null as number | null };
 let cursorKey: string | null = null;
@@ -201,12 +206,12 @@ const hasApi = () => apiAccounts().length > 0 || !!openaiKey;
 
 /** Alles, was dieses Gerät selbst erfasst: Claude Code, Codex, Gemini CLI und Cursor. */
 function ownEntries(): UsageEntry[] {
-  if (!tools.entries.length && !cursorEntries.length) return store.entries;
-  return [...store.entries, ...tools.entries, ...cursorEntries].sort((a, b) => a.ts - b.ts);
+  if (!tools.entries.length && !cursorEntries.length && !chats.entries.length) return store.entries;
+  return [...store.entries, ...tools.entries, ...cursorEntries, ...chats.entries].sort((a, b) => a.ts - b.ts);
 }
 function ownEvents(): UsageEvent[] {
-  if (!tools.events.length) return store.events;
-  return [...store.events, ...tools.events].sort((a, b) => a.ts - b.ts);
+  if (!tools.events.length && !chats.events.length) return store.events;
+  return [...store.events, ...tools.events, ...chats.events].sort((a, b) => a.ts - b.ts);
 }
 
 /** Ansicht auf ein Konto beschränken. */
@@ -219,6 +224,7 @@ function accountNames(): string[] {
   const names = new Set(settings.accounts.map((a) => a.name));
   for (const e of tools.entries) if (e.account) names.add(e.account);
   if (cursorEntries.length) names.add(cursorEntries[0]!.account!);
+  if (chats.entries.length) names.add(CLAUDE_AI_ACCOUNT);
   for (const e of sync.remoteEntries) if (e.account) names.add(e.account);
   for (const l of sync.remoteLimits) names.add(l.account);
   return [...names];
@@ -251,6 +257,7 @@ function state(): AppState {
       gemini: { enabled: settings.tools.gemini, sessions: tools.found.gemini },
       openai: { keyConfigured: !!openaiKey, ...openaiState },
       cursor: { keyConfigured: !!cursorKey, ...cursorState, email: settings.cursorEmail },
+      claudeAi: { ...chats.info(), paired: !!chatPair },
     },
     settings, platform: process.platform, version: app.getVersion() };
 }
@@ -621,6 +628,33 @@ function registerIpc() {
   });
   ipcMain.handle('window:hidePopover', () => popover?.hide());
   ipcMain.handle('app:quit', () => app.quit());
+  ipcMain.handle('chat:import', async () => {
+    try {
+      const pick = await dialog.showOpenDialog({ title: 'claude.ai-Export wählen', properties: ['openFile'], filters: [{ name: 'claude.ai-Export', extensions: ['zip', 'json'] }] });
+      if (pick.canceled || !pick.filePaths[0]) return { ok: false, error: null };
+      const r = await chats.importFile(pick.filePaths[0]);
+      void runSync();
+      return { ok: true, error: null, info: `${r.conversations} Chats mit ${r.answers} Antworten importiert.` };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipcMain.handle('chat:pair', async (_e, on: boolean) => {
+    try {
+      chatPair = on ? newPairCode() : null;
+      await saveKey('chatpair', chatPair);
+      if (chatPair && !chatReceiver) chatReceiver = startChatReceiver(chats, () => chatPair);
+      if (!chatPair && chatReceiver) { chatReceiver.close(); chatReceiver = null; }
+      broadcast();
+      return { ok: true, error: null, code: chatPair ?? undefined };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipcMain.handle('chat:clear', async () => {
+    await chats.clear();
+    return { ok: true, error: null };
+  });
   ipcMain.handle('provider:key', async (_e, provider: 'openai' | 'cursor', key: string | null) => {
     const k = key?.trim() || null;
     if (k) {
@@ -690,6 +724,9 @@ app.whenReady().then(async () => {
   globalThis.fetch = net.fetch as unknown as typeof fetch;
   if (isMac) app.dock?.hide();
   settings = await loadSettings();
+  await chats.load();
+  chatPair = await loadKey('chatpair');
+  if (chatPair) chatReceiver = startChatReceiver(chats, () => chatPair);
   // Frühere Versionen hatten einen einzigen Admin-Key: er gehört jetzt zum ersten Konto.
   const legacy = await loadKey('admin');
   if (legacy) {

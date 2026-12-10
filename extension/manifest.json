@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "AI Usage Analytics – claude.ai",
+  "version": "0.7.0",
+  "description": "Zählt deine claude.ai-Chats für die Desktop-App AI Usage Analytics. Liest nur mit, was in deinem Tab angezeigt wird, und schickt nur Zahlen an die App auf deinem Rechner.",
+  "icons": { "48": "icon48.png", "128": "icon128.png" },
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:47613/*"],
+  "background": { "service_worker": "background.js", "scripts": ["background.js"] },
+  "content_scripts": [{ "matches": ["https://claude.ai/*"], "js": ["content.js"], "run_at": "document_idle" }],
+  "options_ui": { "page": "options.html", "open_in_tab": false },
+  "action": { "default_title": "AI Usage Analytics", "default_popup": "options.html" },
+  "browser_specific_settings": { "gecko": { "id": "claude-ai@ai-usage-analytics", "strict_min_version": "121.0" } }
+}

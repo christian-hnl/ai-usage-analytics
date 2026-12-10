@@ -4,7 +4,7 @@ import path from 'node:path';
 import { DEFAULT_SETTINGS, type Settings } from '../src/core/types';
 
 const file = () => path.join(app.getPath('userData'), 'settings.json');
-type KeyName = 'admin' | 'api' | 'sync' | 'openai' | 'cursor' | `admin-${string}`;
+type KeyName = 'admin' | 'api' | 'sync' | 'openai' | 'cursor' | 'chatpair' | `admin-${string}`;
 const keyFile = (name: KeyName = 'admin') => path.join(app.getPath('userData'), `${name}-key.bin`);
 const reviewFile = () => path.join(app.getPath('userData'), 'prompt-review.json');
 

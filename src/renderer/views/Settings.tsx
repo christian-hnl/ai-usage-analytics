@@ -142,6 +142,8 @@ export function SettingsPage({ state }: { state: AppState }) {
         {rkeyMsg && <div className="small" style={{ color: rkeyMsg.ok ? 'var(--good)' : 'var(--warn)' }}>{rkeyMsg.text}</div>}
       </div></div>
 
+      <h2 className="section-label">claude.ai-Chats</h2>
+      <ClaudeAiCard state={state} />
       <h2 className="section-label">Weitere Anbieter</h2>
       <ProvidersCard state={state} />
 
@@ -333,6 +335,54 @@ function AccountRow({ account: a, index, keyConfigured, statusline, onChange, on
 }
 
 /** Codex, Gemini CLI (lokal) sowie OpenAI und Cursor (Organisations-APIs). */
+const EXT_URL = 'https://github.com/christian-hnl/ai-usage-analytics/releases/latest';
+
+function ClaudeAiCard({ state }: { state: AppState }) {
+  const c = state.providers.claudeAi;
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+  async function importExport() {
+    setBusy(true);
+    const r = await bridge.importClaudeExport();
+    setBusy(false);
+    if (r.ok || r.error) setMsg({ ok: r.ok, text: r.ok ? r.info ?? 'Importiert.' : r.error ?? '' });
+  }
+  async function pair(on: boolean) {
+    const r = await bridge.pairExtension(on);
+    setCode(r.ok && r.code ? r.code : null);
+    if (!r.ok) setMsg({ ok: false, text: r.error ?? '' });
+  }
+  return (
+    <div className="card"><div className="card-body">
+      <Row title="Datenexport importieren" desc={<>Offizieller Weg: in claude.ai unter Einstellungen → Datenschutz → <b>Daten exportieren</b>, die ZIP aus der E-Mail hier auswählen. Zählt alle Chats mit Datum. Anthropic nennt keine Tokens, die App schätzt sie aus der Textlänge. Texte werden nicht gespeichert.{c.importedAt && <> Zuletzt importiert: {relativeTime(c.importedAt)}</>}</>}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {c.answers > 0 && <span className="badge good">{c.conversations} Chats</span>}
+          <button className="btn" disabled={busy} onClick={() => void importExport()}>{busy ? 'Lese …' : 'Export wählen'}</button>
+        </div>
+      </Row>
+      <Row title="Live mitzählen (Browser-Erweiterung)" desc={<>Die Erweiterung liest nur mit, was in deinem claude.ai-Tab angezeigt wird, und schickt Zeichenzahlen an diese App (nur 127.0.0.1). <b>Achtung:</b> Anthropics Nutzungsbedingungen verbieten automatisierten Zugriff. Die Erweiterung stellt zwar selbst keine Anfragen, ein Restrisiko für dein Konto bleibt. Installation: ZIP aus dem <a href={EXT_URL} onClick={(e) => { e.preventDefault(); void bridge.openExternal(EXT_URL); }}>Release</a> entpacken, im Browser unter Erweiterungen „Entpackte Erweiterung laden“.{c.lastLive && <> Zuletzt live gezählt: {relativeTime(c.lastLive)}</>}</>}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {c.paired ? <><span className="badge good">gekoppelt</span><button className="btn" onClick={() => void pair(true)}>Neuer Code</button><button className="btn" onClick={() => void pair(false)}>Trennen</button></>
+            : <button className="btn primary" onClick={() => void pair(true)}>Koppeln</button>}
+        </div>
+      </Row>
+      {code && (
+        <div className="small" style={{ padding: '0 0 12px' }}>
+          Kopplungs-Code für die Erweiterung (dort im Symbol einfügen): <span className="code" style={{ userSelect: 'all' }}>{code}</span>
+        </div>
+      )}
+      {msg && <div className="small" style={{ padding: '0 0 12px', color: msg.ok ? 'var(--good)' : 'var(--warn)' }}>{msg.text}</div>}
+      {c.answers > 0 && (
+        <div className="small faint" style={{ paddingBottom: 12 }}>
+          {c.answers} Antworten in {c.conversations} Chats, als Konto „claude.ai“. Kosten sind ein geschätzter API-Gegenwert, mit dem Abo zahlst du sie nicht.{' '}
+          <button className="btn ghost" style={{ padding: '0 4px' }} onClick={() => void bridge.clearClaudeAi()}>Daten löschen</button>
+        </div>
+      )}
+    </div></div>
+  );
+}
+
 function ProvidersCard({ state }: { state: AppState }) {
   const p = state.providers;
   const s = state.settings;

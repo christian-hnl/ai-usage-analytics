@@ -108,6 +108,7 @@ function demoBridge(): TrackerApi {
       codex: { enabled: settings.tools.codex, sessions: settings.tools.codex ? 84 : 0 },
       gemini: { enabled: settings.tools.gemini, sessions: settings.tools.gemini ? 23 : 0 },
       openai: { keyConfigured: withApi, error: null, fetchedAt: withApi ? now - 600_000 : null },
+      claudeAi: { answers: 412, conversations: 57, importedAt: now - 86_400_000, lastLive: now - 120_000, paired: true },
       cursor: { keyConfigured: true, error: null, fetchedAt: now - 1_200_000, email: settings.cursorEmail },
     },
     update: location.search.includes('update')
@@ -129,6 +130,9 @@ function demoBridge(): TrackerApi {
     },
     setAccountKey: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),
     setProviderKey: async () => ({ ok: true, error: null }),
+    importClaudeExport: async () => ({ ok: true, error: null, info: '57 Chats mit 412 Antworten importiert.' }),
+    pairExtension: async (on: boolean) => ({ ok: true, error: null, code: on ? 'Demo-Kopplungscode-1234567' : undefined }),
+    clearClaudeAi: async () => ({ ok: true, error: null }),
     setStatusline: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),
     syncLogin: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),
     setReviewKey: async () => ({ ok: false, error: 'In der Vorschau nicht verfügbar.' }),

@@ -18,6 +18,9 @@ const api = {
   checkUpdate: (): Promise<AppState> => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   openExternal: (url: string) => ipcRenderer.invoke('shell:open', url),
+  importClaudeExport: (): Promise<{ ok: boolean; error: string | null; info?: string }> => ipcRenderer.invoke('chat:import'),
+  pairExtension: (on: boolean): Promise<{ ok: boolean; error: string | null; code?: string }> => ipcRenderer.invoke('chat:pair', on),
+  clearClaudeAi: (): Promise<{ ok: boolean; error: string | null }> => ipcRenderer.invoke('chat:clear'),
   onState: (cb: (s: AppState) => void) => {
     const h = (_: unknown, s: AppState) => cb(s);
     ipcRenderer.on('state', h);
