@@ -56,10 +56,13 @@ export function LimitsCard({ state }: { state: AppState }) {
     <div className="card">
       <div className="card-head">
         <h3 className="card-title">Abo-Limits</h3>
-        <span className="small faint" title="Claude Code gibt diese Werte offiziell an seine Statuszeile weiter.">Pro/Max · aus Claude Code</span>
+        <span className="small faint" title="Claude Code gibt diese Werte offiziell an seine Statuszeile weiter, Codex schreibt sie in seine Sitzungsdateien.">aus Claude Code und Codex</span>
       </div>
       <div className="card-body limits" style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(2, state.limits.length)}, minmax(0, 1fr))`, gap: 24 }}>
         {state.limits.map((l) => <AccountLimits key={`${l.account}-${l.device ?? ''}`} l={l} />)}
+      </div>
+      <div className="card-body small faint" style={{ paddingTop: 0 }}>
+        Die Limits enthalten auch deine Chats auf claude.ai bzw. in ChatGPT. Sie aktualisieren sich, sobald Claude Code oder Codex das nächste Mal antwortet. Kosten und Tokens zählt die App nur für Claude Code, Codex und Gemini CLI, denn Chats im Browser oder in den Chat-Apps schreiben keine Protokolle auf deinen Rechner.
       </div>
     </div>
   );
