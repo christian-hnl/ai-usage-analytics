@@ -1,5 +1,5 @@
 # Web-Version mit Sync-Server für den eigenen Server.
-FROM node:24-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 COPY package.json package-lock.json ./
@@ -8,7 +8,7 @@ COPY . .
 ARG GIT_COMMIT=""
 RUN GIT_COMMIT=$GIT_COMMIT npm run build:server
 
-FROM node:24-slim
+FROM node:26-slim
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data WEB_ROOT=/app/dist-web NODE_NO_WARNINGS=1
 COPY --from=build /app/dist-server ./dist-server
