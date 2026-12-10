@@ -28,7 +28,8 @@ function baseName(p: string): string {
  * `input_tokens` mit ein, sie werden deshalb abgezogen und als Cache-Lesen geführt.
  * Prompt-Texte werden nicht gelesen.
  */
-export function parseCodex(text: string, fallbackSession = ''): { entries: UsageEntry[]; events: UsageEvent[] } {
+export function parseCodex(text: string, fallbackSession = ''): { entries: UsageEntry[]; events: UsageEvent[]; limits: CodexLimits | null } {
+  let limits: CodexLimits | null = null;
   const out: UsageEntry[] = [];
   const events: UsageEvent[] = [];
   let session = fallbackSession;
@@ -68,6 +69,9 @@ export function parseCodex(text: string, fallbackSession = ''): { entries: Usage
       continue;
     }
     if (rec.type !== 'event_msg' || p.type !== 'token_count') continue;
+    // Codex schreibt mit jeder Antwort den Stand der ChatGPT-Planlimits mit (5 Stunden und Woche).
+    const rl = readRateLimits(p.rate_limits, Number.isFinite(at) ? at : null);
+    if (rl && (!limits || rl.at >= limits.at)) limits = rl;
     const info = p.info as { last_token_usage?: TokenUsage; total_token_usage?: TokenUsage } | null | undefined;
     const last = info?.last_token_usage;
     if (!last) continue;
@@ -89,5 +93,41 @@ export function parseCodex(text: string, fallbackSession = ''): { entries: Usage
       account: CODEX_ACCOUNT,
     });
   }
-  return { entries: out, events };
+  return { entries: out, events, limits };
+}
+
+/** Stand der ChatGPT-Planlimits, wie Codex ihn in seine Sitzungsdatei schreibt. */
+export interface CodexLimits {
+  at: number;
+  plan: string | null;
+  fiveHour: { pct: number; resetsAt: number | null } | null;
+  sevenDay: { pct: number; resetsAt: number | null } | null;
+}
+
+function readWindow(w: unknown, at: number): { pct: number; resetsAt: number | null; minutes: number | null } | null {
+  if (!w || typeof w !== 'object') return null;
+  const o = w as Record<string, unknown>;
+  const pct = Number(o.used_percent);
+  if (!Number.isFinite(pct)) return null;
+  const minutes = Number(o.window_minutes ?? o.window_duration_mins);
+  let resetsAt: number | null = null;
+  const ra = Number(o.resets_at);
+  const rin = Number(o.resets_in_seconds);
+  if (Number.isFinite(ra) && ra > 0) resetsAt = ra < 1e12 ? ra * 1000 : ra;
+  else if (Number.isFinite(rin) && rin >= 0) resetsAt = at + rin * 1000;
+  return { pct: Math.max(0, Math.min(100, pct)), resetsAt, minutes: Number.isFinite(minutes) ? minutes : null };
+}
+
+function readRateLimits(raw: unknown, at: number | null): CodexLimits | null {
+  if (!raw || typeof raw !== 'object' || at === null) return null;
+  const o = raw as Record<string, unknown>;
+  const a = readWindow(o.primary, at);
+  const b = readWindow(o.secondary, at);
+  if (!a && !b) return null;
+  // Zuordnung nach Fensterlänge (300 Min. = 5 Stunden, 10080 Min. = Woche), sonst primary/secondary.
+  const isWeek = (w: typeof a) => !!w && w.minutes !== null && w.minutes >= 1440;
+  let five = a, week = b;
+  if (isWeek(a) && !isWeek(b)) { five = b; week = a; }
+  const strip = (w: typeof a) => (w ? { pct: w.pct, resetsAt: w.resetsAt } : null);
+  return { at, plan: typeof o.plan_type === 'string' ? o.plan_type : null, fiveHour: strip(five), sevenDay: strip(week) };
 }

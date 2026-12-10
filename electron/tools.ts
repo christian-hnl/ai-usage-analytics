@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseCodex } from '../src/core/codex';
+import { parseCodex, type CodexLimits } from '../src/core/codex';
 import { geminiProject, parseGemini } from '../src/core/gemini';
 import { entryId } from '../src/core/ids';
 import type { UsageEntry, UsageEvent } from '../src/core/types';
@@ -24,6 +24,7 @@ interface FileState {
   mtimeMs: number;
   entries: UsageEntry[];
   events: UsageEvent[];
+  limits?: CodexLimits | null;
 }
 
 /**
@@ -36,6 +37,8 @@ export class ToolStore {
   entries: UsageEntry[] = [];
   events: UsageEvent[] = [];
   found: Record<LocalTool, number> = { codex: 0, gemini: 0 };
+  /** Neuester Stand der ChatGPT-Planlimits aus allen Codex-Sitzungen. */
+  codexLimits: CodexLimits | null = null;
 
   async scan(enabled: Record<LocalTool, boolean>): Promise<void> {
     const seenFiles = new Set<string>();
@@ -61,10 +64,13 @@ export class ToolStore {
             continue;
           }
           const name = path.basename(file).replace(/\.jsonl?$/, '');
-          const r = tool === 'codex'
-            ? parseCodex(text, name)
-            : parseGemini(text, geminiProject(path.basename(path.dirname(path.dirname(file)))), name);
-          st = { size: stat.size, mtimeMs: stat.mtimeMs, entries: r.entries, events: r.events };
+          if (tool === 'codex') {
+            const r = parseCodex(text, name);
+            st = { size: stat.size, mtimeMs: stat.mtimeMs, entries: r.entries, events: r.events, limits: r.limits };
+          } else {
+            const r = parseGemini(text, geminiProject(path.basename(path.dirname(path.dirname(file)))), name);
+            st = { size: stat.size, mtimeMs: stat.mtimeMs, entries: r.entries, events: r.events, limits: null };
+          }
           this.files.set(file, st);
         }
         for (const e of st.entries) sessions[tool].add(e.sessionId);
@@ -75,6 +81,8 @@ export class ToolStore {
     if (!enabled.codex) this.found.codex = 0;
     if (!enabled.gemini) this.found.gemini = 0;
 
+    this.codexLimits = null;
+    if (enabled.codex) for (const st of this.files.values()) if (st.limits && (!this.codexLimits || st.limits.at > this.codexLimits.at)) this.codexLimits = st.limits;
     const seen = new Set<string>();
     const all: UsageEntry[] = [];
     for (const st of this.files.values()) {

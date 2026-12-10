@@ -64,7 +64,7 @@ export function Popover({ state }: { state: AppState }) {
 
             {state.limits.length > 0 && (
               <div className="pop-section">
-                <div className="row"><span className="label">Abo-Limits</span><span className="small faint">aus Claude Code</span></div>
+                <div className="row"><span className="label">Abo-Limits</span><span className="small faint">live aus Claude Code / Codex</span></div>
                 <LimitsCompact limits={state.limits} />
               </div>
             )}

@@ -151,3 +151,19 @@ describe('Cursor-Team', () => {
     expect(bodies[0]).toMatchObject({ email: 'ich@example.test', page: 1, pageSize: 1000 });
   });
 });
+
+describe('Codex-Planlimits', () => {
+  it('liest 5-Stunden- und Wochenlimit aus token_count', () => {
+    const lines = [
+      JSON.stringify({ timestamp: '2026-12-10T08:00:00.000Z', type: 'event_msg', payload: { type: 'token_count', info: null, rate_limits: { primary: { used_percent: 12, window_minutes: 300, resets_at: 1797000000 }, secondary: { used_percent: 40, window_minutes: 10080, resets_in_seconds: 3600 }, plan_type: 'plus' } } }),
+      JSON.stringify({ timestamp: '2026-12-10T09:00:00.000Z', type: 'event_msg', payload: { type: 'token_count', info: null, rate_limits: { primary: { used_percent: 30, window_minutes: 300 }, secondary: null, plan_type: 'plus' } } }),
+    ].join('\n');
+    const r = parseCodex(lines, 's');
+    expect(r.limits?.plan).toBe('plus');
+    expect(r.limits?.fiveHour?.pct).toBe(30);
+    expect(r.limits?.sevenDay).toBeNull();
+    const first = parseCodex(lines.split('\n')[0], 's').limits!;
+    expect(first.fiveHour?.resetsAt).toBe(1797000000 * 1000);
+    expect(first.sevenDay?.resetsAt).toBe(Date.parse('2026-12-10T08:00:00.000Z') + 3600_000);
+  });
+});

@@ -24,6 +24,7 @@ import type { ReviewVia } from '../src/core/review-types';
 import { SyncClient } from './sync';
 import { loginViaBrowser } from './connect';
 import { normalizeServerUrl } from '../src/core/server-url';
+import { CODEX_ACCOUNT } from '../src/core/codex';
 import { loadFx, saveFx, loadKey, loadReview, loadSettings, saveKey, saveReview, saveSettings } from './settings';
 
 const isMac = process.platform === 'darwin';
@@ -227,10 +228,19 @@ function apiView() {
   return buildApiSnapshot(byAccount(apiEntries), settings.range, Date.now(), money().opts);
 }
 
+/** ChatGPT-Planlimits aus den Codex-Sitzungen, wie ein Abo-Konto dargestellt. */
+function codexLimits(): SubscriptionLimits[] {
+  const c = tools.codexLimits;
+  if (!c) return [];
+  const plan = c.plan ? `ChatGPT ${c.plan.charAt(0).toUpperCase()}${c.plan.slice(1)}` : 'ChatGPT';
+  return [{ account: CODEX_ACCOUNT, plan, fetchedAt: c.at, fiveHour: c.fiveHour, sevenDay: c.sevenDay, sevenDayOpus: null, sevenDaySonnet: null, error: null }];
+}
+
 function state(): AppState {
   const m = money();
   const ownDevice = sync.state().device;
-  const allLimits = [...limits, ...(settings.showRemote ? sync.remoteLimits.filter((l) => l.device !== ownDevice && !limits.some((x) => x.account === l.account)) : [])];
+  const own = [...limits, ...codexLimits()];
+  const allLimits = [...own, ...(settings.showRemote ? sync.remoteLimits.filter((l) => l.device !== ownDevice && !own.some((x) => x.account === l.account)) : [])];
   return {
     limits: settings.accountFilter ? allLimits.filter((l) => l.account === settings.accountFilter) : allLimits,
     accountNames: accountNames(),
@@ -422,7 +432,7 @@ async function refreshLimits() {
   const accs = settings.accounts.filter((a) => a.subscription);
   await Promise.all(settings.accounts.map(async (a) => statuslineOn.set(a.id, await isConnected(a))));
   limits = await Promise.all(accs.map((a) => readLimits(a)));
-  if (sync.configured) void sync.pushLimits(limits);
+  if (sync.configured) void sync.pushLimits([...limits, ...codexLimits()]);
   broadcast();
 }
 

@@ -74,7 +74,7 @@ function demoBridge(): TrackerApi {
       fiveHour: { pct: a, resetsAt: now + 2.3 * 3_600_000 }, sevenDay: { pct: b, resetsAt: now + 3.2 * 86_400_000 },
       sevenDayOpus: opus === null ? null : { pct: opus, resetsAt: now + 3.2 * 86_400_000 }, sevenDaySonnet: null,
     });
-    const allLimits = [lim('Privat', 'Max 5×', 42, 63, 71), lim('Arbeit', 'Pro', 88, 35, null)];
+    const allLimits = [lim('Privat', 'Max 5×', 42, 63, 71), lim('Arbeit', 'Pro', 88, 35, null), lim('Codex', 'ChatGPT Plus', 18, 27, null)];
     const f = settings.accountFilter;
     // Ein Teil der Demo-Nutzung stammt aus anderen Werkzeugen
     const other = (e: UsageEntry, account: string, model: string) => ({ ...e, account, model, cost: costFor(model, { input: e.input, output: e.output, cacheRead: e.cacheRead, cacheWrite5m: 0, cacheWrite1h: 0 }) });
