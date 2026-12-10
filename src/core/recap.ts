@@ -43,7 +43,7 @@ export interface Recap {
 
 /** Anbieter aus dem Kontonamen: Werkzeuge haben feste Namen, alles andere ist Claude Code bzw. eine API-Organisation. */
 export function providerOf(account: string | undefined): string {
-  if (account === 'Codex' || account === 'Gemini CLI' || account === 'Cursor') return account;
+  if (account === 'Codex' || account === 'Gemini CLI' || account === 'Cursor' || account === 'claude.ai') return account;
   return 'Claude Code';
 }
 

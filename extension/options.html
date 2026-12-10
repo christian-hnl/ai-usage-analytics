@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>AI Usage Analytics</title>
+<style>
+  body { font: 13px -apple-system, "Segoe UI", sans-serif; margin: 16px; width: 320px; color: #1c1c1e; }
+  h1 { font-size: 15px; margin: 0 0 6px; }
+  p { color: #555; margin: 0 0 12px; line-height: 1.45; }
+  input { width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid #ccc; border-radius: 7px; font: inherit; }
+  button { margin-top: 8px; padding: 7px 12px; border: 0; border-radius: 7px; background: #0f766e; color: #fff; font: inherit; cursor: pointer; }
+  #status { margin-top: 10px; font-size: 12px; }
+  .ok { color: #0f766e; } .err { color: #b45309; }
+  @media (prefers-color-scheme: dark) { body { background: #1c1c1e; color: #eee; } p { color: #aaa; } input { background: #2a2a2d; color: #eee; border-color: #444; } }
+</style></head>
+<body>
+  <h1>AI Usage Analytics – claude.ai</h1>
+  <p>Zählt deine claude.ai-Chats live für die Desktop-App. Es werden nur Zeichenzahlen, Zeiten und das Modell übertragen, nur an die App auf diesem Rechner.</p>
+  <label for="code">Kopplungs-Code aus der App (Einstellungen → claude.ai)</label>
+  <input id="code" autocomplete="off" spellcheck="false" placeholder="Code einfügen">
+  <button id="save">Speichern und testen</button>
+  <div id="status"></div>
+  <script src="options.js"></script>
+</body></html>
