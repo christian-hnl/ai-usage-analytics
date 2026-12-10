@@ -2,7 +2,7 @@ import type { UpdateState } from '../../core/update';
 import { relativeTime } from '../../core/format';
 import { bridge } from '../bridge';
 
-/** Hinweis auf eine neue Version. Windows: lädt selbst und startet neu. Mac: Download-Link. */
+/** Hinweis auf eine neue Version. Die App lädt selbst und startet neu, sonst Download-Link. */
 export function UpdateBanner({ update, compact = false }: { update: UpdateState; compact?: boolean }) {
   if (!update.available) return null;
   const v = update.available;
@@ -27,8 +27,12 @@ export function UpdateBanner({ update, compact = false }: { update: UpdateState;
 
 /** Zeile für die Einstellungen. */
 export function updateText(u: UpdateState, platform: string): string {
-  if (u.available) return u.ready ? `Version ${u.available} ist geladen und wird beim Neustart installiert.` : u.automatic ? `Version ${u.available} wird geladen.` : `Version ${u.available} ist da.`;
+  if (u.available) {
+    if (u.ready) return platform === 'darwin' ? `Version ${u.available} ist geladen. „Neu starten“ installiert sie.` : `Version ${u.available} ist geladen und wird beim Neustart installiert.`;
+    if (u.automatic) return `Version ${u.available} wird geladen${u.progress != null ? ` (${u.progress} %)` : ''}.`;
+    return `Version ${u.available} ist da.${u.error ? ` ${u.error}` : ''}`;
+  }
   if (u.error) return u.error;
-  const how = platform === 'win32' ? 'Neue Versionen werden automatisch geladen und beim Neustart installiert.' : 'Neue Versionen zeigt die App mit Download-Link an. Automatisch installieren geht auf dem Mac nur mit Apple-Signatur.';
+  const how = platform === 'win32' || platform === 'darwin' ? 'Neue Versionen werden automatisch geladen und beim Neustart installiert.' : 'Neue Versionen zeigt die App mit Download-Link an.';
   return u.checkedAt ? `Aktuell. Zuletzt geprüft ${relativeTime(u.checkedAt)}. ${how}` : how;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareVersions, pickRelease } from '../src/core/update';
+import { compareVersions, pickMacPackage, pickRelease } from '../src/core/update';
 
 describe('Updates', () => {
   it('vergleicht Versionen numerisch', () => {
@@ -28,5 +28,22 @@ describe('Updates', () => {
     expect(pickRelease(rel, '0.6.0', 'darwin')).toBeNull();
     expect(pickRelease(rel, '0.7.0', 'darwin')).toBeNull();
     expect(pickRelease({ ...rel, prerelease: true }, '0.5.0', 'darwin')).toBeNull();
+  });
+
+  it('findet das Mac-ZIP nur mit Prüfsumme aus dem GitHub-Release', () => {
+    const sha = 'a'.repeat(64);
+    const mac = {
+      tag_name: 'v0.8.0', html_url: 'https://github.com/o/r/releases/tag/v0.8.0',
+      assets: [
+        { name: 'ai-usage-analytics-0.8.0-universal.dmg', browser_download_url: 'https://github.com/o/r/a.dmg', digest: `sha256:${'b'.repeat(64)}`, size: 5 },
+        { name: 'ai-usage-analytics-0.8.0-mac.zip', browser_download_url: 'https://github.com/o/r/a-mac.zip', digest: `sha256:${sha}`, size: 42 },
+      ],
+    };
+    expect(pickMacPackage(mac, '0.7.0')).toEqual({ version: '0.8.0', url: 'https://github.com/o/r/a-mac.zip', sha256: sha, size: 42 });
+    expect(pickMacPackage(mac, '0.8.0')).toBeNull();
+    const noDigest = { ...mac, assets: [{ ...mac.assets[1]!, digest: null }] };
+    expect(pickMacPackage(noDigest, '0.7.0')).toBeNull();
+    const elsewhere = { ...mac, assets: [{ ...mac.assets[1]!, browser_download_url: 'https://evil.test/a-mac.zip' }] };
+    expect(pickMacPackage(elsewhere, '0.7.0')).toBeNull();
   });
 });

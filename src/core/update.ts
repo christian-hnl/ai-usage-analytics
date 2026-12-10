@@ -2,13 +2,13 @@
 export interface UpdateState {
   /** neueste Version auf GitHub, falls neuer als die laufende */
   available: string | null;
-  /** Windows: Update ist geladen und wird beim Neustart installiert */
+  /** Update ist geladen und wird beim Neustart installiert */
   ready: boolean;
-  /** Download-Fortschritt 0–100 (nur Windows) */
+  /** Download-Fortschritt 0–100 */
   progress: number | null;
   /** Seite zum Herunterladen (Mac und Fallback) */
   url: string | null;
-  /** true: Die App installiert selbst (Windows), false: Download von Hand (Mac) */
+  /** true: Die App installiert selbst (Windows, Mac per ZIP), false: Download von Hand */
   automatic: boolean;
   checkedAt: number | null;
   error: string | null;
@@ -39,7 +39,7 @@ export interface ReleaseInfo {
   html_url: string;
   draft?: boolean;
   prerelease?: boolean;
-  assets?: { name: string; browser_download_url: string }[];
+  assets?: { name: string; browser_download_url: string; digest?: string | null; size?: number }[];
 }
 
 /** Wählt aus einer GitHub-Release-Antwort die neue Version und den passenden Download. */
@@ -50,4 +50,26 @@ export function pickRelease(rel: ReleaseInfo, current: string, platform: string)
   const ext = platform === 'darwin' ? '.dmg' : platform === 'win32' ? '.exe' : null;
   const asset = ext ? rel.assets?.find((a) => a.name.toLowerCase().endsWith(ext)) : undefined;
   return { version, url: asset?.browser_download_url ?? rel.html_url };
+}
+
+/** Mac-Update ohne Apple-Signatur: ZIP der App plus SHA-256, das GitHub zu jedem Asset liefert. */
+export interface MacPackage {
+  version: string;
+  url: string;
+  sha256: string;
+  size: number;
+}
+
+export const MAC_ZIP_SUFFIX = '-mac.zip';
+
+export function pickMacPackage(rel: ReleaseInfo, current: string): MacPackage | null {
+  if (rel.draft || rel.prerelease) return null;
+  const version = rel.tag_name.replace(/^v/i, '');
+  if (compareVersions(version, current) <= 0) return null;
+  const asset = rel.assets?.find((a) => a.name.toLowerCase().endsWith(MAC_ZIP_SUFFIX));
+  const sha = /^sha256:([0-9a-f]{64})$/i.exec(asset?.digest ?? '')?.[1];
+  if (!asset || !sha || !asset.size) return null;
+  // Nur Downloads aus dem GitHub-Release selbst annehmen.
+  if (!asset.browser_download_url.startsWith('https://github.com/')) return null;
+  return { version, url: asset.browser_download_url, sha256: sha.toLowerCase(), size: asset.size };
 }
