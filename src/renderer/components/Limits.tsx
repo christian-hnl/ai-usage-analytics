@@ -15,12 +15,13 @@ function resetText(ts: number | null): string {
 
 function Line({ label, w }: { label: string; w: LimitWindow | null }) {
   if (!w) return null;
-  const tone = w.pct >= 80 ? 'warn' : w.pct >= 60 ? 'tip' : 'good';
+  // Eine Farbe für „alles gut“, Warnfarbe erst ab 80 %. Mehrere Grüntöne wirkten wie verschiedene Bedeutungen.
+  const tone = w.pct >= 80 ? 'warn' : undefined;
   return (
     <div>
       <div className="limit-line">
         <span className="small muted">{label}</span>
-        <Meter value={w.pct / 100} tone={tone === 'tip' ? undefined : tone} />
+        <Meter value={w.pct / 100} tone={tone} />
         <span className="num small" style={{ textAlign: 'right', fontWeight: 600 }}>{Math.round(w.pct)} %</span>
       </div>
       {w.resetsAt && <div className="small faint" style={{ marginLeft: 102, marginTop: 2 }}>{resetText(w.resetsAt)}</div>}
@@ -62,7 +63,7 @@ export function LimitsCard({ state }: { state: AppState }) {
         {state.limits.map((l) => <AccountLimits key={`${l.account}-${l.device ?? ''}`} l={l} />)}
       </div>
       <div className="card-body small faint" style={{ paddingTop: 0 }}>
-        Die Limits enthalten auch deine Chats auf claude.ai bzw. in ChatGPT. Sie aktualisieren sich, sobald Claude Code oder Codex das nächste Mal antwortet. Kosten und Tokens zählt die App nur für Claude Code, Codex und Gemini CLI, denn Chats im Browser oder in den Chat-Apps schreiben keine Protokolle auf deinen Rechner.
+        Die Limits enthalten auch deine Chats auf claude.ai bzw. in ChatGPT und aktualisieren sich, sobald Claude Code oder Codex das nächste Mal antwortet. Kosten von claude.ai-Chats zählt die App über den Export oder die Browser-Erweiterung (Einstellungen → claude.ai).
       </div>
     </div>
   );
@@ -72,7 +73,7 @@ export function LimitsCard({ state }: { state: AppState }) {
 export function LimitsCompact({ limits }: { limits: SubscriptionLimits[] }) {
   const cell = (label: string, w: LimitWindow | null) => {
     if (!w) return <div className="cell" />;
-    const tone = w.pct >= 80 ? 'warn' : w.pct >= 60 ? undefined : 'good';
+    const tone = w.pct >= 80 ? 'warn' : undefined;
     return (
       <div className="cell" title={resetText(w.resetsAt)}>
         <div className="top"><span>{label}</span><b>{Math.round(w.pct)} %</b></div>
