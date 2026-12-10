@@ -32,11 +32,11 @@ export function Dashboard({ state }: { state: AppState }) {
   return (
     <div className="app">
       <nav className="sidebar" aria-label="Hauptnavigation">
-        <div className="brand"><Logo size={20} /> AI Usage Analytics</div>
+        <div className="brand"><Logo size={20} /><span className="brand-text">AI Usage Analytics</span></div>
         {NAV.filter((n) => !(isWeb && n.id === 'api')).map((n) => (
-          <button key={n.id} className="nav-item" aria-current={page === n.id ? 'page' : undefined} onClick={() => setPage(n.id)}>
+          <button key={n.id} className="nav-item" title={n.label} aria-current={page === n.id ? 'page' : undefined} onClick={() => setPage(n.id)}>
             {n.icon}
-            {n.label}
+            <span className="nav-label">{n.label}</span>
           </button>
         ))}
         <div className="foot">

@@ -156,7 +156,8 @@ table.list { width: 100%; border-collapse: collapse; }
   text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3);
   font-weight: 600; padding: 8px 12px; border-bottom: 1px solid var(--border);
 }
-.list td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.list td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; white-space: nowrap; }
+.list td.clip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .list tr:last-child td { border-bottom: 0; }
 .list tbody tr:hover td { background: var(--surface-2); }
 .list .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -199,7 +200,14 @@ html[data-platform='darwin'] .sidebar { padding-top: 52px; }
 .main { overflow: auto; min-width: 0; }
 .card-body:has(> table.list) { overflow-x: auto; }
 @media (max-width: 900px) {
-  .app { grid-template-columns: 184px 1fr; }
+  /* Schmale Fenster: Seitenleiste nur mit Symbolen, damit Tabellen und Diagramme Platz haben. */
+  .app { grid-template-columns: 60px 1fr; }
+  .sidebar { padding: 14px 8px; align-items: center; }
+  .sidebar .brand { padding: 4px 0 16px; justify-content: center; }
+  .sidebar .brand-text, .sidebar .nav-label, .sidebar .foot > :not(.status-line), .sidebar .foot .status-line > :not(.status-dot) { display: none; }
+  .sidebar .status-line { font-size: 0; }
+  .nav-item { justify-content: center; width: 40px; height: 36px; padding: 0; }
+  .nav-item[aria-current='page'] { padding: 0; }
   .page { padding: 22px 20px 40px; }
 }
 .page { max-width: 1080px; margin: 0 auto; padding: 28px 36px 48px; display: flex; flex-direction: column; gap: 20px; }
@@ -455,3 +463,4 @@ nav .update-banner { flex-direction: column; align-items: stretch; gap: 8px; pad
 .fact { border-left: 2px solid var(--accent-soft); padding-left: 12px; display: flex; flex-direction: column; gap: 2px; }
 .fact-value { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
 @media (max-width: 1050px) { .recap-facts { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .list .opt { display: none; } }

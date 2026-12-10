@@ -1,6 +1,6 @@
 import { LimitsCard } from '../components/Limits';
 import { Counted } from '../components/Motion';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { formatDate, formatDuration, formatMoney, formatPct, formatTokens, relativeTime } from '../../core/format';
 import { familyOf, prettyModel } from '../../core/pricing';
 import type { AppState, GroupRow, Settings } from '../../core/types';
@@ -226,28 +226,29 @@ export function ProjectsPage({ state }: { state: AppState }) {
 
 export function SessionsPage({ state }: { state: AppState }) {
   const { local, money: m } = state;
+  const [shown, setShown] = useState(50);
   return (
     <div className="page">
-      <PageHead title="Sessions" sub={`Einzelne Unterhaltungen mit Claude Code, neueste zuerst · ${local.range.label}`}><RangePicker state={state} /></PageHead>
+      <PageHead title="Sessions" sub={`Einzelne Unterhaltungen aller Tools, neueste zuerst · ${local.range.label}`}><RangePicker state={state} /></PageHead>
       {!local.hasData ? <NoData state={state} /> : (
         <div className="card"><div className="card-body">
           <table className="list">
             <thead>
               <tr>
-                <th>Start</th><th>Projekt</th><th>Modell</th><th className="r">Dauer</th><th className="r">Prompts</th><th className="r">Antworten</th>
-                <th className="r">Ø Kontext</th><th className="r">Kosten</th>
+                <th>Start</th><th>Projekt</th><th>Modell</th><th className="r">Dauer</th><th className="r opt">Prompts</th><th className="r opt">Antworten</th>
+                <th className="r opt">Ø Kontext</th><th className="r">Kosten</th>
               </tr>
             </thead>
             <tbody>
-              {local.sessions.map((s) => (
+              {local.sessions.slice(0, shown).map((s) => (
                 <tr key={s.sessionId}>
                   <td className="num">{formatDate(s.start, { day: '2-digit', month: '2-digit' })}, {new Date(s.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</td>
-                  <td style={{ fontWeight: 500 }}>{s.project}</td>
+                  <td className="clip" style={{ fontWeight: 500 }} title={s.project}>{s.project}</td>
                   <td><span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><ModelDot model={s.mainModel} />{prettyModel(s.mainModel)}</span></td>
                   <td className="r">{formatDuration(s.end - s.start)}</td>
-                  <td className="r">{s.prompts}</td>
-                  <td className="r">{s.messages}</td>
-                  <td className="r">
+                  <td className="r opt">{s.prompts}</td>
+                  <td className="r opt">{s.messages}</td>
+                  <td className="r opt">
                     {s.avgContext > 150_000 ? <span className="badge warn">{formatTokens(s.avgContext)}</span> : formatTokens(s.avgContext)}
                   </td>
                   <td className="r" style={{ fontWeight: 600 }}>{formatMoney(s.cost, m)}</td>
@@ -255,6 +256,11 @@ export function SessionsPage({ state }: { state: AppState }) {
               ))}
             </tbody>
           </table>
+          {local.sessions.length > shown && (
+            <div style={{ textAlign: 'center', paddingTop: 12 }}>
+              <button className="btn small" onClick={() => setShown(shown + 50)}>{local.sessions.length - shown <= 50 ? `Alle weiteren ${local.sessions.length - shown} anzeigen` : `50 weitere von ${local.sessions.length - shown} anzeigen`}</button>
+            </div>
+          )}
         </div></div>
       )}
     </div>
