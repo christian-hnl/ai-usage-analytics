@@ -162,7 +162,7 @@ Die lokale Auswertung läuft vollständig auf deinem Rechner. Die App baut nur i
 6. **Updates:** Alle 6 Stunden fragt die App bei `api.github.com` bzw. `github.com` nach der neuesten Version (ohne Daten von dir) und lädt das Update von dort.
 7. **claude.ai-Erweiterung:** Nur wenn du sie koppelst, nimmt die App auf `127.0.0.1:47613` Zeichenzahlen, Zeiten und Modellnamen von der Erweiterung an (nur mit Kopplungs-Code, Anfragen von Webseiten werden abgelehnt). Texte werden weder übertragen noch gespeichert, auch nicht beim Import des Exports.
 
-Alle Keys werden über den System-Schlüsselbund verschlüsselt (Keychain bzw. DPAPI). Es gibt keine Telemetrie.
+Alle Keys werden über den System-Schlüsselbund verschlüsselt (Keychain bzw. DPAPI). Verweigert das System den Schlüsselbund (z. B. weil sich die ad-hoc-Signatur nach einem Update geändert hat), verschlüsselt die App mit AES-256-GCM und einem zufälligen Geräteschlüssel in ihrem Datenordner, den nur dein Benutzerkonto lesen darf. Es gibt keine Telemetrie.
 
 ## Lizenz
 
