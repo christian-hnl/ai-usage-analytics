@@ -142,7 +142,7 @@ export function SettingsPage({ state }: { state: AppState }) {
         {rkeyMsg && <div className="small" style={{ color: rkeyMsg.ok ? 'var(--good)' : 'var(--warn)' }}>{rkeyMsg.text}</div>}
       </div></div>
 
-      <h2 className="section-label">claude.ai-Chats</h2>
+      <h2 className="section-label">Chat-Webseiten (claude.ai, ChatGPT, Gemini)</h2>
       <ClaudeAiCard state={state} />
       <h2 className="section-label">Weitere Anbieter</h2>
       <ProvidersCard state={state} />
@@ -355,13 +355,13 @@ function ClaudeAiCard({ state }: { state: AppState }) {
   }
   return (
     <div className="card"><div className="card-body">
-      <Row title="Datenexport importieren" desc={<>Offizieller Weg: in claude.ai unter Einstellungen → Datenschutz → <b>Daten exportieren</b>, die ZIP aus der E-Mail hier auswählen. Zählt alle Chats mit Datum. Anthropic nennt keine Tokens, die App schätzt sie aus der Textlänge. Texte werden nicht gespeichert.{c.importedAt && <> Zuletzt importiert: {relativeTime(c.importedAt)}</>}</>}>
+      <Row title="Datenexport importieren" desc={<>Offizieller Weg: in claude.ai unter Einstellungen → Datenschutz → <b>Daten exportieren</b> oder in ChatGPT unter Einstellungen → Datenkontrollen → <b>Exportieren</b>, die ZIP aus der E-Mail hier auswählen. Zählt alle Chats mit Datum. Anthropic nennt keine Tokens, die App schätzt sie aus der Textlänge. Texte werden nicht gespeichert.{c.importedAt && <> Zuletzt importiert: {relativeTime(c.importedAt)}</>}</>}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           {c.answers > 0 && <span className="badge good">{c.conversations} Chats</span>}
           <button className="btn" disabled={busy} onClick={() => void importExport()}>{busy ? 'Lese …' : 'Export wählen'}</button>
         </div>
       </Row>
-      <Row title="Live mitzählen (Browser-Erweiterung)" desc={<>Die Erweiterung liest nur mit, was in deinem claude.ai-Tab angezeigt wird, und schickt Zeichenzahlen an diese App (nur 127.0.0.1). <b>Achtung:</b> Anthropics Nutzungsbedingungen verbieten automatisierten Zugriff. Die Erweiterung stellt zwar selbst keine Anfragen, ein Restrisiko für dein Konto bleibt. Installation: ZIP aus dem <a href={EXT_URL} onClick={(e) => { e.preventDefault(); void bridge.openExternal(EXT_URL); }}>Release</a> entpacken, im Browser unter Erweiterungen „Entpackte Erweiterung laden“.{c.lastLive && <> Zuletzt live gezählt: {relativeTime(c.lastLive)}</>}</>}>
+      <Row title="Live mitzählen (Browser-Erweiterung)" desc={<>Die Erweiterung liest auf claude.ai, chatgpt.com und gemini.google.com nur mit, was in deinem Tab angezeigt wird, und schickt Zeichenzahlen an diese App (nur 127.0.0.1). Gezählt werden nur Antworten, die live entstehen. <b>Achtung:</b> Die Nutzungsbedingungen von Anthropic und OpenAI verbieten automatisierten Zugriff. Die Erweiterung stellt zwar selbst keine Anfragen, ein Restrisiko für dein Konto bleibt. Installation: ZIP aus dem <a href={EXT_URL} onClick={(e) => { e.preventDefault(); void bridge.openExternal(EXT_URL); }}>Release</a> entpacken, im Browser unter Erweiterungen „Entpackte Erweiterung laden“.{c.lastLive && <> Zuletzt live gezählt: {relativeTime(c.lastLive)}</>}</>}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           {c.paired ? <><span className="badge good">gekoppelt</span><button className="btn" onClick={() => void pair(true)}>Neuer Code</button><button className="btn" onClick={() => void pair(false)}>Trennen</button></>
             : <button className="btn primary" onClick={() => void pair(true)}>Koppeln</button>}
@@ -375,7 +375,9 @@ function ClaudeAiCard({ state }: { state: AppState }) {
       {msg && <div className="small" style={{ padding: '0 0 12px', color: msg.ok ? 'var(--good)' : 'var(--warn)' }}>{msg.text}</div>}
       {c.answers > 0 && (
         <div className="small faint" style={{ paddingBottom: 12 }}>
-          {c.answers} Antworten in {c.conversations} Chats, als Konto „claude.ai“. Kosten sind ein geschätzter API-Gegenwert, mit dem Abo zahlst du sie nicht.{' '}
+          {c.answers} Antworten in {c.conversations} Chats
+          {c.bySite && Object.keys(c.bySite).length > 0 && <> ({Object.entries(c.bySite).map(([k, v]) => `${k}: ${v}`).join(', ')})</>}
+          , jeweils als eigenes Konto. Kosten sind ein geschätzter API-Gegenwert, mit dem Abo zahlst du sie nicht.{' '}
           <button className="btn ghost" style={{ padding: '0 4px' }} onClick={() => void bridge.clearClaudeAi()}>Daten löschen</button>
         </div>
       )}
@@ -399,6 +401,18 @@ function ProvidersCard({ state }: { state: AppState }) {
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           {found(p.gemini.sessions, p.gemini.enabled)}
           <Toggle label="Gemini CLI auswerten" checked={s.tools.gemini} onChange={(v) => void bridge.setSettings({ tools: { ...s.tools, gemini: v } })} />
+        </div>
+      </Row>
+      <Row title="Cline, Roo Code, Kilo Code" desc={<>Liest die Aufgaben dieser VS-Code-Erweiterungen (auch in Cursor, Windsurf und VSCodium). Sie speichern Tokens und Kosten je Anfrage, die App übernimmt die Kosten, die die Erweiterung selbst meldet.{p.cline && Object.keys(p.cline.found).length > 0 && <> Gefunden: {Object.entries(p.cline.found).map(([k, v]) => `${k} (${v})`).join(', ')}.</>}</>}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {found(Object.values(p.cline?.found ?? {}).reduce((a, b) => a + b, 0), s.tools.cline !== false)}
+          <Toggle label="Cline-Erweiterungen auswerten" checked={s.tools.cline !== false} onChange={(v) => void bridge.setSettings({ tools: { ...s.tools, cline: v } })} />
+        </div>
+      </Row>
+      <Row title="OpenCode" desc={<>Liest <span className="code">~/.local/share/opencode</span> (Nachrichten-Dateien und Datenbank). Bekannte Modelle nach Listenpreis, sonst der Wert, den OpenCode selbst berechnet (lokale Modelle: 0 €).{p.opencode?.note && <> <span style={{ color: 'var(--warn)' }}>{p.opencode.note}</span></>}</>}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {found(p.opencode?.sessions ?? 0, s.tools.opencode !== false)}
+          <Toggle label="OpenCode auswerten" checked={s.tools.opencode !== false} onChange={(v) => void bridge.setSettings({ tools: { ...s.tools, opencode: v } })} />
         </div>
       </Row>
       <KeyRow provider="openai" title="OpenAI-Organisation"

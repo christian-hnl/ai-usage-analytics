@@ -248,7 +248,7 @@ export interface Settings {
   /** Ansicht auf ein Konto beschränken (Name), null = alle */
   accountFilter: string | null;
   /** Lokale Sitzungen anderer Werkzeuge auswerten */
-  tools: { codex: boolean; gemini: boolean };
+  tools: { codex: boolean; gemini: boolean; cline?: boolean; opencode?: boolean };
   /** Cursor-Admin-API: nur Ereignisse dieser E-Mail (sonst ganzes Team) */
   cursorEmail: string | null;
   /** KI-Review über API-Key, Claude Code auf diesem Rechner oder Claude Code auf dem eigenen Server */
@@ -267,7 +267,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showRemote: true,
   accounts: [DEFAULT_ACCOUNT],
   accountFilter: null,
-  tools: { codex: true, gemini: true },
+  tools: { codex: true, gemini: true, cline: true, opencode: true },
   cursorEmail: null,
   reviewVia: 'local',
 };
@@ -277,10 +277,13 @@ export interface ProviderState {
   /** Gefundene Sitzungen je Werkzeug (0 = nichts gefunden oder aus) */
   codex: { enabled: boolean; sessions: number };
   gemini: { enabled: boolean; sessions: number };
+  /** Cline, Roo Code, Kilo Code und OpenCode: gefundene Aufgaben bzw. Sitzungen je Tool */
+  cline?: { enabled: boolean; found: Record<string, number> };
+  opencode?: { enabled: boolean; sessions: number; note: string | null };
   openai: { keyConfigured: boolean; error: string | null; fetchedAt: number | null };
   cursor: { keyConfigured: boolean; error: string | null; fetchedAt: number | null; email: string | null };
   /** claude.ai-Chats aus Export und Browser-Erweiterung (Tokens geschätzt) */
-  claudeAi: { answers: number; conversations: number; importedAt: number | null; lastLive: number | null; paired: boolean };
+  claudeAi: { answers: number; conversations: number; importedAt: number | null; lastLive: number | null; paired: boolean; bySite?: Record<string, number> };
 }
 
 export interface ApiSnapshot {

@@ -41,9 +41,12 @@ export interface Recap {
   byProvider: ProviderRecap[];
 }
 
+/** Weitere Coding-Tools mit eigenem Kontonamen. */
+const TOOL_ACCOUNTS = ['Cline', 'Roo Code', 'Kilo Code', 'OpenCode'];
+
 /** Anbieter aus dem Kontonamen: Werkzeuge haben feste Namen, alles andere ist Claude Code bzw. eine API-Organisation. */
 export function providerOf(account: string | undefined): string {
-  if (account === 'Codex' || account === 'Gemini CLI' || account === 'Cursor' || account === 'claude.ai') return account;
+  if (account === 'Codex' || account === 'Gemini CLI' || account === 'Cursor' || account === 'claude.ai' || account === 'ChatGPT' || account === 'Gemini' || TOOL_ACCOUNTS.includes(account ?? '')) return account!;
   return 'Claude Code';
 }
 

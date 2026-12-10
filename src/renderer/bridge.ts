@@ -107,8 +107,10 @@ function demoBridge(): TrackerApi {
     providers: {
       codex: { enabled: settings.tools.codex, sessions: settings.tools.codex ? 84 : 0 },
       gemini: { enabled: settings.tools.gemini, sessions: settings.tools.gemini ? 23 : 0 },
+      cline: { enabled: settings.tools.cline !== false, found: settings.tools.cline !== false ? { 'Roo Code': 12, Cline: 4 } : {} },
+      opencode: { enabled: settings.tools.opencode !== false, sessions: settings.tools.opencode !== false ? 9 : 0, note: null },
       openai: { keyConfigured: withApi, error: null, fetchedAt: withApi ? now - 600_000 : null },
-      claudeAi: { answers: 412, conversations: 57, importedAt: now - 86_400_000, lastLive: now - 120_000, paired: true },
+      claudeAi: { answers: 412, conversations: 57, importedAt: now - 86_400_000, lastLive: now - 120_000, paired: true, bySite: { 'claude.ai': 301, ChatGPT: 88, Gemini: 23 } },
       cursor: { keyConfigured: true, error: null, fetchedAt: now - 1_200_000, email: settings.cursorEmail },
     },
     update: location.search.includes('update')
