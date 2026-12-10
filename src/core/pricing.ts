@@ -87,6 +87,9 @@ export function priceFor(model: string, ts?: number): Price {
   return FALLBACK;
 }
 
+/** true, wenn die Preistabelle das Modell kennt (sonst gilt der Ersatzpreis). */
+export const knownModel = (model: string) => TABLE.some(([re]) => re.test(model.toLowerCase()));
+
 export interface UsageTokens {
   input: number;
   output: number;

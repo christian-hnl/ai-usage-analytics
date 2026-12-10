@@ -4,7 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import {
-  chatEntry, chatPrompt, parseClaudeExport, turnKey, validTurn, type ChatTurn, type PromptMark,
+  CHAT_SITES, chatEntry, chatPrompt, parseChatExport, turnKey, validTurn, type ChatTurn, type PromptMark,
 } from '../src/core/claude-ai';
 import type { UsageEntry, UsageEvent } from '../src/core/types';
 
@@ -56,29 +56,45 @@ export class ChatStore {
   }
 
   info() {
-    return { importedAt: this.data.importedAt, conversations: new Set(Object.values(this.data.turns).map((t) => t.conversation)).size, answers: Object.keys(this.data.turns).length, lastLive: this.data.lastLive };
+    const bySite: Record<string, number> = {};
+    for (const t of Object.values(this.data.turns)) {
+      const a = CHAT_SITES[t.site ?? 'claude.ai'].account;
+      bySite[a] = (bySite[a] ?? 0) + 1;
+    }
+    return { importedAt: this.data.importedAt, conversations: new Set(Object.values(this.data.turns).map((t) => t.conversation)).size, answers: Object.keys(this.data.turns).length, lastLive: this.data.lastLive, bySite };
   }
 
   /** Export-ZIP oder conversations.json einlesen. Export-Werte haben Vorrang vor Live-Schätzungen. */
-  async importFile(file: string): Promise<{ conversations: number; answers: number }> {
+  async importFile(file: string): Promise<{ conversations: number; answers: number; source: string }> {
     const buf = await fs.readFile(file);
-    let json: string | null = null;
-    if (buf[0] === 0x50 && buf[1] === 0x4b) {
-      const files = unzipSync(new Uint8Array(buf), { filter: (f) => /(^|\/)conversations\.json$/.test(f.name) });
-      const name = Object.keys(files)[0];
-      if (!name) throw new Error('In der ZIP-Datei fehlt conversations.json. Ist das der Export von claude.ai?');
-      json = strFromU8(files[name]);
-    } else {
-      json = buf.toString('utf8');
-    }
     let parsed: unknown;
     try {
-      parsed = JSON.parse(json);
-    } catch {
-      throw new Error('Die Datei ist kein gültiger claude.ai-Export.');
+      if (buf[0] === 0x50 && buf[1] === 0x4b) {
+        // claude.ai und ChatGPT legen conversations.json ins ZIP, große ChatGPT-Exporte teilen es auf.
+        const files = unzipSync(new Uint8Array(buf), { filter: (f) => /(^|\/)conversations(-\d+)?\.json$/.test(f.name) });
+        const names = Object.keys(files).sort();
+        if (!names.length) throw new Error('In der ZIP-Datei fehlt conversations.json. Ist das der Export von claude.ai oder ChatGPT?');
+        parsed = names.flatMap((n) => {
+          const v = JSON.parse(strFromU8(files[n]!)) as unknown;
+          return Array.isArray(v) ? v : [];
+        });
+      } else {
+        parsed = JSON.parse(buf.toString('utf8'));
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('In der ZIP')) throw err;
+      throw new Error('Die Datei ist kein gültiger Export von claude.ai oder ChatGPT.');
     }
-    const r = parseClaudeExport(parsed);
+    const r = parseChatExport(parsed);
     if (!r.conversations) throw new Error('Keine Chats im Export gefunden.');
+    // Live-Schätzungen derselben Gespräche ersetzen, damit nichts doppelt zählt.
+    const convs = new Set(r.turns.map((t) => `${t.site ?? 'claude.ai'}:${t.conversation}`));
+    for (const [k, t] of Object.entries(this.data.turns)) {
+      if (t.src === 'live' && convs.has(`${t.site ?? 'claude.ai'}:${t.conversation}`)) {
+        delete this.data.turns[k];
+        delete this.data.prompts[k];
+      }
+    }
     for (const t of r.turns) this.data.turns[turnKey(t)] = { ...t, src: 'export' };
     for (const p of r.prompts) this.data.prompts[turnKey(p)] = p;
     this.data.importedAt = Date.now();
@@ -86,7 +102,7 @@ export class ChatStore {
     await this.save();
     this.rebuild();
     this.onChange();
-    return { conversations: r.conversations, answers: r.turns.length };
+    return { conversations: r.conversations, answers: r.turns.length, source: r.source };
   }
 
   /** Von der Erweiterung: nur Zahlen. Bereits importierte Antworten bleiben unverändert. */
@@ -99,7 +115,7 @@ export class ChatStore {
       const key = turnKey(t);
       if (this.data.turns[key]?.src === 'export') continue;
       this.data.turns[key] = { ...t, src: 'live' };
-      if (t.promptChars > 0) this.data.prompts[key] = { conversation: t.conversation, index: t.index, ts: t.ts, len: t.promptChars };
+      if (t.promptChars > 0) this.data.prompts[key] = { ...(t.site ? { site: t.site } : {}), conversation: t.conversation, index: t.index, ts: t.ts, len: t.promptChars };
       added++;
     }
     if (added) {

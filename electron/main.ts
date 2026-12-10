@@ -15,6 +15,7 @@ import { fetchApiUsage, testAdminKey } from './api';
 import { fetchOpenAiUsage, testOpenAiKey } from './openai';
 import { fetchCursorUsage, testCursorKey } from './cursor';
 import { ToolStore, toolRoots } from './tools';
+import { ExtraToolStore, opencodeDir } from './more-tools';
 import { check as checkUpdate, initUpdates, installNow, updateState } from './updates';
 import { accountRoots, LogStore } from './logs';
 import { connect as connectStatusline, disconnect as disconnectStatusline, initStatusline, isConnected, readLimits, statuslineDir } from './statusline';
@@ -25,7 +26,7 @@ import { SyncClient } from './sync';
 import { loginViaBrowser } from './connect';
 import { normalizeServerUrl } from '../src/core/server-url';
 import { CODEX_ACCOUNT } from '../src/core/codex';
-import { CLAUDE_AI_ACCOUNT } from '../src/core/claude-ai';
+import { CHAT_ACCOUNTS } from '../src/core/claude-ai';
 import { ChatStore, newPairCode, startChatReceiver } from './claude-ai';
 import { loadFx, saveFx, loadKey, loadReview, loadSettings, saveKey, saveReview, saveSettings } from './settings';
 
@@ -47,6 +48,7 @@ const LIMITS_INTERVAL = 60_000;
 let apiKey: string | null = null;
 const store = new LogStore();
 const tools = new ToolStore();
+const extraTools = new ExtraToolStore();
 const chats = new ChatStore(() => app.getPath('userData'), () => { rebuildLocal(); broadcast(); });
 let chatPair: string | null = null;
 let chatReceiver: import('node:http').Server | null = null;
@@ -206,12 +208,12 @@ const hasApi = () => apiAccounts().length > 0 || !!openaiKey;
 
 /** Alles, was dieses Gerät selbst erfasst: Claude Code, Codex, Gemini CLI und Cursor. */
 function ownEntries(): UsageEntry[] {
-  if (!tools.entries.length && !cursorEntries.length && !chats.entries.length) return store.entries;
-  return [...store.entries, ...tools.entries, ...cursorEntries, ...chats.entries].sort((a, b) => a.ts - b.ts);
+  if (!tools.entries.length && !extraTools.entries.length && !cursorEntries.length && !chats.entries.length) return store.entries;
+  return [...store.entries, ...tools.entries, ...extraTools.entries, ...cursorEntries, ...chats.entries].sort((a, b) => a.ts - b.ts);
 }
 function ownEvents(): UsageEvent[] {
-  if (!tools.events.length && !chats.events.length) return store.events;
-  return [...store.events, ...tools.events, ...chats.events].sort((a, b) => a.ts - b.ts);
+  if (!tools.events.length && !extraTools.events.length && !chats.events.length) return store.events;
+  return [...store.events, ...tools.events, ...extraTools.events, ...chats.events].sort((a, b) => a.ts - b.ts);
 }
 
 /** Ansicht auf ein Konto beschränken. */
@@ -223,8 +225,9 @@ function byAccount<T extends { account?: string }>(list: T[]): T[] {
 function accountNames(): string[] {
   const names = new Set(settings.accounts.map((a) => a.name));
   for (const e of tools.entries) if (e.account) names.add(e.account);
+  for (const a of Object.keys(extraTools.found)) names.add(a);
   if (cursorEntries.length) names.add(cursorEntries[0]!.account!);
-  if (chats.entries.length) names.add(CLAUDE_AI_ACCOUNT);
+  for (const a of CHAT_ACCOUNTS) if (chats.entries.some((e) => e.account === a)) names.add(a);
   for (const e of sync.remoteEntries) if (e.account) names.add(e.account);
   for (const l of sync.remoteLimits) names.add(l.account);
   return [...names];
@@ -255,6 +258,8 @@ function state(): AppState {
     providers: {
       codex: { enabled: settings.tools.codex, sessions: tools.found.codex },
       gemini: { enabled: settings.tools.gemini, sessions: tools.found.gemini },
+      cline: { enabled: settings.tools.cline !== false, found: Object.fromEntries(Object.entries(extraTools.found).filter(([k]) => k !== 'OpenCode')) },
+      opencode: { enabled: settings.tools.opencode !== false, sessions: extraTools.found.OpenCode ?? 0, note: extraTools.notes[0] ?? null },
       openai: { keyConfigured: !!openaiKey, ...openaiState },
       cursor: { keyConfigured: !!cursorKey, ...cursorState, email: settings.cursorEmail },
       claudeAi: { ...chats.info(), paired: !!chatPair },
@@ -285,6 +290,8 @@ function rebuildLocal() {
   const extra = [
     ...(tools.found.codex ? toolRoots('codex').slice(0, 1) : []),
     ...(tools.found.gemini ? toolRoots('gemini') : []),
+    ...Object.keys(extraTools.found).filter((k) => k !== 'OpenCode').map((k) => `${k} (VS-Code-Erweiterung)`),
+    ...(extraTools.found.OpenCode ? [opencodeDir()] : []),
     ...(cursorEntries.length ? ['Cursor-Admin-API'] : []),
   ];
   const sources = [...store.activeRoots, ...extra, ...(remote ? [`${sync.state().url} (andere Geräte)`] : [])];
@@ -367,6 +374,7 @@ async function refreshLocal() {
   try {
     await store.scan(accountRoots(settings.accounts, settings.extraPaths));
     await tools.scan(settings.tools);
+    await extraTools.scan({ cline: settings.tools.cline !== false, opencode: settings.tools.opencode !== false });
     rebuildLocal();
     checkBudget();
     broadcast();
@@ -630,11 +638,11 @@ function registerIpc() {
   ipcMain.handle('app:quit', () => app.quit());
   ipcMain.handle('chat:import', async () => {
     try {
-      const pick = await dialog.showOpenDialog({ title: 'claude.ai-Export wählen', properties: ['openFile'], filters: [{ name: 'claude.ai-Export', extensions: ['zip', 'json'] }] });
+      const pick = await dialog.showOpenDialog({ title: 'Export von claude.ai oder ChatGPT wählen', properties: ['openFile'], filters: [{ name: 'Chat-Export', extensions: ['zip', 'json'] }] });
       if (pick.canceled || !pick.filePaths[0]) return { ok: false, error: null };
       const r = await chats.importFile(pick.filePaths[0]);
       void runSync();
-      return { ok: true, error: null, info: `${r.conversations} Chats mit ${r.answers} Antworten importiert.` };
+      return { ok: true, error: null, info: `${r.source}: ${r.conversations} Chats mit ${r.answers} Antworten importiert.` };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
@@ -713,7 +721,7 @@ function sanitize(p: Partial<Settings>): Partial<Settings> {
   if (p.accountFilter === null || typeof p.accountFilter === 'string') out.accountFilter = p.accountFilter;
   if (Array.isArray(p.extraPaths)) out.extraPaths = p.extraPaths.filter((x) => typeof x === 'string').slice(0, 10);
   if (p.reviewVia === 'api' || p.reviewVia === 'local' || p.reviewVia === 'server') out.reviewVia = p.reviewVia;
-  if (p.tools && typeof p.tools === 'object') out.tools = { codex: p.tools.codex !== false, gemini: p.tools.gemini !== false };
+  if (p.tools && typeof p.tools === 'object') out.tools = { codex: p.tools.codex !== false, gemini: p.tools.gemini !== false, cline: p.tools.cline !== false, opencode: p.tools.opencode !== false };
   if (p.cursorEmail === null || (typeof p.cursorEmail === 'string' && p.cursorEmail.length < 200)) out.cursorEmail = p.cursorEmail?.trim() || null;
   return out;
 }
