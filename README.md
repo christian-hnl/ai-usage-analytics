@@ -27,7 +27,7 @@ Die Oberfläche ist auf Deutsch.
 2. macOS: die App in den Programme-Ordner ziehen. Beim ersten Start blockiert macOS sie, weil sie nicht von Apple notarisiert ist: **Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen** (oder im Terminal `xattr -cr "/Applications/AI Usage Analytics.app"`).
 3. Windows: SmartScreen meldet „Unbekannter Herausgeber“: **Weitere Informationen → Trotzdem ausführen**.
 
-**Updates:** Die App prüft alle 6 Stunden, ob es auf GitHub eine neue Version gibt (Einstellungen → App → Jetzt prüfen). Unter Windows lädt sie das Update im Hintergrund und installiert es nach „Neu starten“ oder beim nächsten Beenden. Unter macOS zeigt sie einen Hinweis mit Download-Link, denn automatische Updates erlaubt macOS nur für Apps mit Apple-Entwickler-Signatur. Automatische Updates gibt es ab Version 0.6.0, ältere Versionen einmal von Hand aktualisieren.
+**Updates:** Die App prüft alle 6 Stunden, ob es auf GitHub eine neue Version gibt (Einstellungen → App → Jetzt prüfen). Unter Windows lädt sie das Update im Hintergrund und installiert es nach „Neu starten“ oder beim nächsten Beenden. Unter macOS geht das ab Version 0.7.1 auch ohne Apple-Entwicklerkonto: Die App lädt das `-mac.zip` aus dem Release, prüft es gegen die SHA-256-Prüfsumme, die GitHub zu jeder Datei angibt, kontrolliert Bundle-ID, Version und Signatur und tauscht sich nach „Neu starten“ selbst aus. Voraussetzung: Die App liegt im Ordner „Programme“ und du hast dort Schreibrechte, sonst bleibt der Download-Link. Ältere Versionen einmal von Hand aktualisieren.
 
 Die App braucht kein Konto: Sie liest die lokalen Claude-Code-Logs. API-Key, Abo-Limits und Sync sind optional und werden in den Einstellungen eingerichtet. Selbst bauen geht auch, siehe [Installer bauen](#installer-bauen).
 
@@ -159,7 +159,7 @@ Die lokale Auswertung läuft vollständig auf deinem Rechner. Die App baut nur i
 3. **KI-Review:** Nur wenn du auf „Review starten“ klickst, geht eine Stichprobe deiner Prompts an Claude: über Claude Code auf deinem Rechner, über deinen eigenen Server oder an `api.anthropic.com`. Vorher siehst du Anzahl, Kosten und auf Wunsch genau den Text. API-Schlüssel, Tokens, Passwörter und E-Mail-Adressen werden vorher geschwärzt. Gespeichert wird nur das Ergebnis.
 4. **Sync:** Nur wenn du einen eigenen Server einträgst, gehen Nutzungsdaten (ohne Prompt-Texte) dorthin.
 5. **Weitere Anbieter:** Mit Admin-Key holt die App Nutzungsdaten von `api.openai.com` bzw. `api.cursor.com`. Codex und Gemini CLI werden nur lokal gelesen.
-6. **Updates:** Alle 6 Stunden fragt die App bei `api.github.com` bzw. `github.com` nach der neuesten Version (ohne Daten von dir) und lädt unter Windows das Update von dort.
+6. **Updates:** Alle 6 Stunden fragt die App bei `api.github.com` bzw. `github.com` nach der neuesten Version (ohne Daten von dir) und lädt das Update von dort.
 7. **claude.ai-Erweiterung:** Nur wenn du sie koppelst, nimmt die App auf `127.0.0.1:47613` Zeichenzahlen, Zeiten und Modellnamen von der Erweiterung an (nur mit Kopplungs-Code, Anfragen von Webseiten werden abgelehnt). Texte werden weder übertragen noch gespeichert, auch nicht beim Import des Exports.
 
 Alle Keys werden über den System-Schlüsselbund verschlüsselt (Keychain bzw. DPAPI). Es gibt keine Telemetrie.
