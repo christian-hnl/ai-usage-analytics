@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppState, RangeSel } from '../../core/types';
 import { bridge } from '../bridge';
+import { DeviceSelect } from './DeviceSelect';
 import { Calendar, Refresh } from './Icons';
 
 const PRESETS: { id: RangeSel['preset']; label: string }[] = [
@@ -40,6 +41,7 @@ export function RangePicker({ state }: { state: AppState }) {
   const names = state.accountNames;
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }} ref={box}>
+      <DeviceSelect state={state} />
       {names.length > 1 && (
         <select className="account-select" aria-label="Konto" value={state.settings.accountFilter ?? ''}
           onChange={(e) => void bridge.setSettings({ accountFilter: e.target.value || null })}>

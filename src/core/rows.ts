@@ -8,6 +8,7 @@ export function entryFromRow(r: EntryRow): UsageEntry {
   const e: UsageEntry = { ts: r[0], model: r[1], project: r[2], sessionId: r[3], input: r[4], output: r[5], cacheWrite: r[6], cacheRead: r[7], cost: r[8] };
   if (r[9]) e.sidechain = true;
   if (r[11]) e.account = r[11];
+  if (r[10]) e.device = r[10];
   return e;
 }
 
@@ -19,6 +20,7 @@ export function eventFromRow(r: EventRow): UsageEvent {
   if (r[7]) e.sidechain = true;
   if (r[8] === 'auto' || r[8] === 'manual') e.trigger = r[8];
   if (r[10]) e.account = r[10];
+  if (r[9]) e.device = r[9];
   return e;
 }
 
