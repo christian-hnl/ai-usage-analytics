@@ -14,6 +14,8 @@ const api = {
   runReview: (): Promise<AppState> => ipcRenderer.invoke('review:run'),
   openDashboard: (view?: string) => ipcRenderer.invoke('window:dashboard', view),
   hidePopover: () => ipcRenderer.invoke('window:hidePopover'),
+  /** Meldet die Höhe, die der Popover-Inhalt braucht; das Fenster passt sich an. */
+  fitPopover: (height: number) => ipcRenderer.invoke('window:fitPopover', height),
   quit: () => ipcRenderer.invoke('app:quit'),
   checkUpdate: (): Promise<AppState> => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { LimitsCompact } from '../components/Limits';
 import { Counted } from '../components/Motion';
 import { fillAmount, formatDuration, formatMoney, formatPct, formatTime, formatTokens, relativeTime } from '../../core/format';
@@ -18,8 +19,10 @@ export function Popover({ state }: { state: AppState }) {
   const now = Date.now();
   const topTip = local.efficiency.insights.find((i) => i.tone !== 'good') ?? local.efficiency.insights[0];
 
+  const popRef = usePopoverFit();
+
   return (
-    <div className="pop">
+    <div className="pop" ref={popRef}>
       <div className="pop-head">
         <div className="title"><span style={{ color: 'var(--accent)', display: 'inline-flex' }}><Logo /></span> AI Usage Analytics</div>
         <div style={{ display: 'flex', gap: 2 }}>
@@ -143,4 +146,43 @@ export function Popover({ state }: { state: AppState }) {
       </div>
     </div>
   );
+}
+
+/**
+ * Misst, wie hoch der Popover-Inhalt wirklich ist, und lässt das Fenster mitwachsen.
+ * Sonst verschwinden untere Abschnitte (z. B. Effizienz) ohne Hinweis hinter dem Fuß,
+ * sobald Abo-Limits, ein Update-Hinweis oder mehrere Konten dazukommen.
+ */
+function usePopoverFit() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pop = ref.current;
+    const body = pop?.querySelector<HTMLElement>('.pop-body');
+    if (!pop || !body) return;
+    let last = 0;
+    const fit = () => {
+      const kids = [...body.children] as HTMLElement[];
+      const lastKid = kids[kids.length - 1];
+      // offsetTop statt getBoundingClientRect: unabhängig von Einblend-Animationen (transform).
+      const content = lastKid ? lastKid.offsetTop + lastKid.offsetHeight + parseFloat(getComputedStyle(body).paddingBottom) : 0;
+      const want = Math.ceil(pop.offsetHeight - body.clientHeight + content);
+      if (Math.abs(want - last) <= 1) return;
+      last = want;
+      void bridge.fitPopover(want);
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(pop);
+    for (const k of body.children) ro.observe(k);
+    const mo = new MutationObserver(() => {
+      for (const k of body.children) ro.observe(k);
+      fit();
+    });
+    mo.observe(body, { childList: true });
+    fit();
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, []);
+  return ref;
 }
