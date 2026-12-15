@@ -39,6 +39,10 @@ const SYNC_INTERVAL = 2 * 60_000;
 let tray: Tray | null = null;
 let popover: BrowserWindow | null = null;
 let dashboard: BrowserWindow | null = null;
+/** Höhe, die der Popover-Inhalt braucht (vom Renderer gemeldet), damit unten nichts verdeckt wird. */
+const POPOVER_WIDTH = 360;
+const POPOVER_MIN_HEIGHT = 320;
+let popoverHeight = 620;
 let settings: Settings;
 /** Admin-Keys je Konto-ID */
 const adminKeys = new Map<string, string>();
@@ -98,8 +102,8 @@ const webPreferences = () => ({
 
 function createPopover() {
   popover = new BrowserWindow({
-    width: 360,
-    height: 620,
+    width: POPOVER_WIDTH,
+    height: popoverHeight,
     show: false,
     frame: false,
     resizable: false,
@@ -121,16 +125,14 @@ function createPopover() {
   });
 }
 
-function togglePopover() {
+function placePopover() {
   if (!popover || !tray) return;
-  if (popover.isVisible()) {
-    popover.hide();
-    return;
-  }
   const t = tray.getBounds();
-  const { width, height } = popover.getBounds();
+  const width = POPOVER_WIDTH;
   const display = screen.getDisplayNearestPoint({ x: t.x, y: t.y });
   const wa = display.workArea;
+  // Nie höher als der freie Bildschirm, sonst wird der Fuß vom Dock/der Taskleiste verdeckt.
+  const height = Math.max(POPOVER_MIN_HEIGHT, Math.min(popoverHeight, wa.height - 16));
   let x = Math.round(t.x + t.width / 2 - width / 2);
   // macOS: unter der Menüleiste. Windows: über der Taskleiste (oder darunter, falls oben).
   let y = isMac ? Math.round(t.y + t.height + 4) : t.y > wa.y + wa.height / 2 ? Math.round(t.y - height - 8) : Math.round(t.y + t.height + 8);
@@ -141,7 +143,16 @@ function togglePopover() {
   }
   x = Math.min(Math.max(x, wa.x + 8), wa.x + wa.width - width - 8);
   y = Math.min(Math.max(y, wa.y + 4), wa.y + wa.height - height - 4);
-  popover.setPosition(x, y, false);
+  popover.setBounds({ x, y, width, height }, false);
+}
+
+function togglePopover() {
+  if (!popover || !tray) return;
+  if (popover.isVisible()) {
+    popover.hide();
+    return;
+  }
+  placePopover();
   popover.show();
   popover.focus();
   void refreshLocal();
@@ -635,6 +646,13 @@ function registerIpc() {
     openDashboard(view);
   });
   ipcMain.handle('window:hidePopover', () => popover?.hide());
+  ipcMain.handle('window:fitPopover', (_e, height: unknown) => {
+    if (typeof height !== 'number' || !Number.isFinite(height)) return;
+    const next = Math.round(Math.min(Math.max(height, POPOVER_MIN_HEIGHT), 1200));
+    if (next === popoverHeight) return;
+    popoverHeight = next;
+    if (popover?.isVisible()) placePopover();
+  });
   ipcMain.handle('app:quit', () => app.quit());
   ipcMain.handle('chat:import', async () => {
     try {
