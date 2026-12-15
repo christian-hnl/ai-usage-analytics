@@ -7,6 +7,7 @@ import type { AppState, GroupRow, Settings } from '../../core/types';
 import { bridge, isWeb } from '../bridge';
 import { CostBars, familyColor, Meter } from '../components/Charts';
 import { RangePicker } from '../components/RangePicker';
+import { deviceViewLabel } from '../components/DeviceSelect';
 import { Alert, Cloud, Logo } from '../components/Icons';
 
 type Money = Pick<Settings, 'currency' | 'eurRate'>;
@@ -101,7 +102,7 @@ export function OverviewPage({ state, go }: { state: AppState; go: (p: string) =
   const activeDays = local.stats.current.activeDays;
   return (
     <div className="page">
-      <PageHead title="Übersicht" sub={`${state.settings.accountFilter ?? 'Alle Konten'} · ${label} · Kosten als API-Gegenwert`}>
+      <PageHead title="Übersicht" sub={`${deviceViewLabel(state) ? `${deviceViewLabel(state)} · ` : ''}${state.settings.accountFilter ?? 'Alle Konten'} · ${label} · Kosten als API-Gegenwert`}>
         <RangePicker state={state} />
       </PageHead>
       {!local.hasData ? (

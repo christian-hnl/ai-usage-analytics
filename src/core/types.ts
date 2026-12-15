@@ -15,6 +15,8 @@ export interface UsageEntry {
   sidechain?: boolean;
   /** Name des Kontos, aus dem der Eintrag stammt */
   account?: string;
+  /** Server-ID des Geräts, von dem der Eintrag stammt (fehlt bei eigenen Einträgen) */
+  device?: string;
 }
 
 /** Was außer Tokens in einem Transkript passiert. */
@@ -35,6 +37,8 @@ export interface UsageEvent {
   /** Bei compact: automatisch oder manuell */
   trigger?: 'auto' | 'manual';
   account?: string;
+  /** Server-ID des Geräts (fehlt bei eigenen Ereignissen) */
+  device?: string;
 }
 
 /** Bitmaske für Prompt-Merkmale (nur lokal aus dem Text abgeleitet, der Text selbst wird nicht gespeichert). */
@@ -222,7 +226,10 @@ export interface LimitWindow {
 
 export interface SubscriptionLimits {
   account: string;
+  /** Name des Geräts, das die Limits gemeldet hat */
   device?: string;
+  /** Server-ID dieses Geräts */
+  deviceId?: string;
   plan: string | null;
   fetchedAt: number;
   fiveHour: LimitWindow | null;
@@ -244,6 +251,8 @@ export interface Settings {
   analyzePrompts: boolean;
   /** Daten anderer Geräte vom Server einblenden */
   showRemote: boolean;
+  /** Geräteauswahl: 'all' = alle zusammen, 'this' = nur dieses Gerät, sonst Server-ID eines Geräts */
+  deviceView: string;
   accounts: Account[];
   /** Ansicht auf ein Konto beschränken (Name), null = alle */
   accountFilter: string | null;
@@ -265,6 +274,7 @@ export const DEFAULT_SETTINGS: Settings = {
   extraPaths: [],
   analyzePrompts: true,
   showRemote: true,
+  deviceView: 'all',
   accounts: [DEFAULT_ACCOUNT],
   accountFilter: null,
   tools: { codex: true, gemini: true, cline: true, opencode: true },
@@ -307,6 +317,12 @@ export interface SyncState {
   error: string | null;
   /** Einträge, die von anderen Geräten stammen */
   remoteEntries: number;
+  /** Server-ID dieses Geräts (null = unbekannt oder Web) */
+  deviceId?: string | null;
+  /** Alle Geräte auf dem Server (auch dieses) */
+  devices?: import('./devices').DeviceOption[];
+  /** Geltende Geräteauswahl, siehe Settings.deviceView */
+  view?: string;
 }
 
 export const DEFAULT_SYNC_URL = '';

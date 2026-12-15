@@ -5,6 +5,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { entryId, eventId, pending } from '../src/core/ids';
 import { entryFromRow, eventFromRow, type EntryRow, type EventRow } from '../src/core/rows';
+import type { DeviceOption } from '../src/core/devices';
 import type { SubscriptionLimits, SyncState, UsageEntry, UsageEvent } from '../src/core/types';
 
 const CHUNK = 4000;
@@ -13,6 +14,8 @@ interface Persisted {
   url: string | null;
   pushedUntil: number;
   device: string | null;
+  /** Server-ID dieses Geräts */
+  deviceId?: string | null;
 }
 
 const file = () => path.join(app.getPath('userData'), 'sync.json');
@@ -30,6 +33,8 @@ export class SyncClient {
   remoteEvents: UsageEvent[] = [];
   remoteLimits: SubscriptionLimits[] = [];
   remoteFx: Record<string, number> | null = null;
+  /** Alle Geräte auf dem Server (auch dieses), aus dem letzten Abgleich */
+  devices: DeviceOption[] = [];
   lastSync: number | null = null;
   error: string | null = null;
 
@@ -70,6 +75,8 @@ export class SyncClient {
       lastSync: this.lastSync,
       error: this.error,
       remoteEntries: this.remoteEntries.length,
+      deviceId: this.p.deviceId ?? null,
+      devices: this.devices,
     };
   }
 
@@ -132,8 +139,9 @@ export class SyncClient {
     if (clean.protocol !== 'https:' && clean.hostname !== 'localhost' && clean.hostname !== '127.0.0.1') {
       throw new Error('Bitte eine https-Adresse verwenden.');
     }
-    const res = await this.req<{ device: string }>('GET', '/api/sync/ping', undefined, clean.origin, token);
-    this.p = { url: clean.origin, pushedUntil: 0, device: res.device };
+    const res = await this.req<{ device: string; id?: string }>('GET', '/api/sync/ping', undefined, clean.origin, token);
+    this.p = { url: clean.origin, pushedUntil: 0, device: res.device, deviceId: res.id ?? null };
+    this.devices = [];
     this.token = token;
     this.pullCursor = '0:0';
     this.remoteEntries = [];
@@ -148,6 +156,7 @@ export class SyncClient {
   async disconnect() {
     this.p = { url: null, pushedUntil: 0, device: null };
     this.token = null;
+    this.devices = [];
     this.remoteEntries = [];
     this.remoteEvents = [];
     this.remoteLimits = [];
@@ -175,12 +184,17 @@ export class SyncClient {
         for (const x of v) this.pushed.add(x.id);
         await this.savePushed();
       }
-      const pulled = await this.req<{ cursor: string; entries: EntryRow[]; events: EventRow[]; limits?: SubscriptionLimits[]; fx?: Record<string, number> | null }>('GET', `/api/sync/pull?after=${encodeURIComponent(this.pullCursor)}`);
+      const pulled = await this.req<{ cursor: string; entries: EntryRow[]; events: EventRow[]; limits?: SubscriptionLimits[]; fx?: Record<string, number> | null; self?: string; devices?: DeviceOption[] }>('GET', `/api/sync/pull?after=${encodeURIComponent(this.pullCursor)}`);
       for (const r of pulled.entries) this.remoteEntries.push(entryFromRow(r));
       for (const r of pulled.events) this.remoteEvents.push(eventFromRow(r));
       this.pullCursor = pulled.cursor;
       this.remoteLimits = pulled.limits ?? [];
       if (pulled.fx) this.remoteFx = pulled.fx;
+      if (pulled.devices) this.devices = pulled.devices;
+      if (pulled.self && pulled.self !== this.p.deviceId) {
+        this.p = { ...this.p, deviceId: pulled.self };
+        await this.save();
+      }
       this.lastSync = Date.now();
       this.error = null;
       return pulled.entries.length + pulled.events.length > 0;

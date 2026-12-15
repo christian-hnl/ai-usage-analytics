@@ -1,6 +1,7 @@
 import { buildApiSnapshot, buildSnapshot } from '../core/aggregate';
 import type { PromptReview, ReviewState } from '../core/review-types';
 import { moneyState } from '../core/money';
+import { effectiveView, limitsByDevice, selectByDevice } from '../core/devices';
 import { EMPTY_UPDATE } from '../core/update';
 import { entryFromRow, eventFromRow, type DeviceInfo, type EntryRow, type EventRow } from '../core/rows';
 import { DEFAULT_SETTINGS, type AppState, type SubscriptionLimits, type Settings, type UsageEntry, type UsageEvent } from '../core/types';
@@ -87,19 +88,25 @@ export function webBridge(): TrackerApi {
     const reviewState: ReviewState = { keyConfigured: false, via: 'api', ready: false, hint: null, estimate: null, preview: [], last: review, running: false, error: null };
     const mon = moneyState(settings, fx);
     const f = settings.accountFilter;
-    const pick = <T extends { account?: string }>(l: T[]) => (f ? l.filter((e) => e.account === f) : l);
+    const opts = devices.map((d) => ({ id: d.id, name: d.name, entries: d.entries, lastTs: d.lastTs }));
+    // Web: es gibt kein „dieses Gerät“, also alle oder ein bestimmtes Gerät
+    const raw = effectiveView(settings.deviceView, true, opts, null);
+    const view = raw === 'this' ? 'all' : raw;
+    const byDev = <T extends { device?: string }>(l: T[]) => selectByDevice<T>([], l, view, (_a, b) => b);
+    const pick = <T extends { account?: string; device?: string }>(l: T[]) => { const d = byDev(l); return f ? d.filter((e) => e.account === f) : d; };
+    const devLimits = limitsByDevice([], limits, view, opts, null);
     const names = new Set<string>();
     for (const e of entries) if (e.account) names.add(e.account);
     for (const l of limits) names.add(l.account);
     return {
-      limits: f ? limits.filter((l) => l.account === f) : limits,
+      limits: f ? devLimits.filter((l) => l.account === f) : devLimits,
       accountNames: [...names],
       accountKeys: [],
       money: mon.money,
       moneyNow: mon.moneyNow,
       fxInfo: mon.fxInfo,
       local: buildSnapshot(pick(entries), pick(events), settings.range, now, devices.map((d) => d.name), mon.opts),
-      sync: { configured: true, url: location.origin, device: null, lastSync: fetchedAt, error, remoteEntries: entries.length },
+      sync: { configured: true, url: location.origin, device: null, lastSync: fetchedAt, error, remoteEntries: entries.length, deviceId: null, devices: opts, view },
       api: { configured: false, fetchedAt: null, error: null, loading: false, ...buildApiSnapshot([], settings.range, now) },
       review: reviewState,
       update: EMPTY_UPDATE,

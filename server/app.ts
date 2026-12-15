@@ -165,7 +165,7 @@ export function createApp(store: Store, opts: AppOptions) {
     await next();
   };
 
-  app.get('/api/sync/ping', requireDevice, (c) => c.json({ ok: true, device: c.get('device').name }));
+  app.get('/api/sync/ping', requireDevice, (c) => c.json({ ok: true, device: c.get('device').name, id: c.get('device').id }));
 
   app.post('/api/sync/push', requireDevice, bodyLimit({ maxSize: 25 * 1024 * 1024 }), async (c) => {
     const body = (await c.req.json().catch(() => null)) as { entries?: unknown; events?: unknown } | null;
@@ -230,7 +230,7 @@ export function createApp(store: Store, opts: AppOptions) {
   app.get('/api/sync/pull', requireDevice, (c) => {
     const [afterE, afterV] = parseCursor(c.req.query('after'));
     const fx = store.meta('fx');
-    return c.json({ ...store.rows(afterE, afterV, c.get('device').id), limits: store.limits(c.get('device').id), fx: fx ? JSON.parse(fx) : null });
+    return c.json({ ...store.rows(afterE, afterV, c.get('device').id), limits: store.limits(c.get('device').id), fx: fx ? JSON.parse(fx) : null, self: c.get('device').id, devices: store.devices().map((d) => ({ id: d.id, name: d.name, entries: d.entries, lastTs: d.lastTs })) });
   });
 
   app.get('/api/health', (c) => c.json({ ok: true, version: opts.build?.version ?? 'dev', commit: opts.build?.commit ?? '' }));

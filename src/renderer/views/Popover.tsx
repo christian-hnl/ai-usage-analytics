@@ -7,6 +7,7 @@ import { bridge, isDemo } from '../bridge';
 import { Meter, Sparkline } from '../components/Charts';
 import { Bulb, Expand, Logo, Power, Refresh } from '../components/Icons';
 import { UpdateBanner } from '../components/Update';
+import { DeviceSelect } from '../components/DeviceSelect';
 
 export function Popover({ state }: { state: AppState }) {
   const { local, api, settings } = state;
@@ -32,6 +33,7 @@ export function Popover({ state }: { state: AppState }) {
       </div>
 
       <div className="pop-body">
+        <DeviceSelect state={state} compact />
         {!local.hasData ? (
           <div className="empty" style={{ padding: '32px 8px' }}>
             <Logo size={28} />

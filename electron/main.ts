@@ -28,6 +28,7 @@ import { normalizeServerUrl } from '../src/core/server-url';
 import { CODEX_ACCOUNT } from '../src/core/codex';
 import { CHAT_ACCOUNTS } from '../src/core/claude-ai';
 import { ChatStore, newPairCode, startChatReceiver } from './claude-ai';
+import { deviceLabel, effectiveView, limitsByDevice, selectByDevice, type DeviceView } from '../src/core/devices';
 import { loadFx, saveFx, loadKey, loadReview, loadSettings, saveKey, saveReview, saveSettings } from './settings';
 
 const isMac = process.platform === 'darwin';
@@ -233,6 +234,11 @@ function byAccount<T extends { account?: string }>(list: T[]): T[] {
   return f ? list.filter((e) => (e.account || settings.accounts[0]?.name) === f) : list;
 }
 
+/** Geltende Geräteauswahl: alle zusammen, nur dieses Gerät oder ein bestimmtes anderes Gerät. */
+function deviceView(): DeviceView {
+  return effectiveView(settings.deviceView, settings.showRemote, sync.devices, sync.state().deviceId ?? null);
+}
+
 function accountNames(): string[] {
   const names = new Set(settings.accounts.map((a) => a.name));
   for (const e of tools.entries) if (e.account) names.add(e.account);
@@ -258,14 +264,14 @@ function codexLimits(): SubscriptionLimits[] {
 
 function state(): AppState {
   const m = money();
-  const ownDevice = sync.state().device;
+  const sy = sync.state();
   const own = [...limits, ...codexLimits()];
-  const allLimits = [...own, ...(settings.showRemote ? sync.remoteLimits.filter((l) => l.device !== ownDevice && !own.some((x) => x.account === l.account)) : [])];
+  const allLimits = limitsByDevice(own, sync.remoteLimits, deviceView(), sync.devices, sy.device);
   return {
     limits: settings.accountFilter ? allLimits.filter((l) => l.account === settings.accountFilter) : allLimits,
     accountNames: accountNames(),
     accountKeys: settings.accounts.map((a) => ({ id: a.id, name: a.name, keyConfigured: adminKeys.has(a.id), statusline: statuslineOn.get(a.id) ?? false })),
-    money: m.money, moneyNow: m.moneyNow, fxInfo: m.fxInfo, local, sync: sync.state(), api, review: reviewState(), update: updateState(),
+    money: m.money, moneyNow: m.moneyNow, fxInfo: m.fxInfo, local, sync: { ...sy, view: deviceView() }, api, review: reviewState(), update: updateState(),
     providers: {
       codex: { enabled: settings.tools.codex, sessions: tools.found.codex },
       gemini: { enabled: settings.tools.gemini, sessions: tools.found.gemini },
@@ -292,12 +298,12 @@ function updateTray() {
 }
 
 function rebuildLocal() {
-  const remote = settings.showRemote && sync.remoteEntries.length > 0;
+  const view = deviceView();
+  const remote = view !== 'this' && sync.remoteEntries.length > 0;
   // Gleiche Einträge auf mehreren Geräten (z. B. geteilter Claude-Ordner) zählen nur einmal
-  const own = ownEntries();
-  const entries = byAccount(remote ? mergeUnique(own, sync.remoteEntries, entryId).sort((a, b) => a.ts - b.ts) : own);
-  const ownEv = ownEvents();
-  const events = byAccount(remote ? mergeUnique(ownEv, sync.remoteEvents, eventId).sort((a, b) => a.ts - b.ts) : ownEv);
+  const entries = byAccount(selectByDevice(ownEntries(), sync.remoteEntries, view, (a, b) => mergeUnique(a, b, entryId).sort((x, y) => x.ts - y.ts)));
+  const events = byAccount(selectByDevice(ownEvents(), sync.remoteEvents, view, (a, b) => mergeUnique(a, b, eventId).sort((x, y) => x.ts - y.ts)));
+  const ownShown = view === 'all' || view === 'this';
   const extra = [
     ...(tools.found.codex ? toolRoots('codex').slice(0, 1) : []),
     ...(tools.found.gemini ? toolRoots('gemini') : []),
@@ -305,7 +311,8 @@ function rebuildLocal() {
     ...(extraTools.found.OpenCode ? [opencodeDir()] : []),
     ...(cursorEntries.length ? ['Cursor-Admin-API'] : []),
   ];
-  const sources = [...store.activeRoots, ...extra, ...(remote ? [`${sync.state().url} (andere Geräte)`] : [])];
+  const remoteLabel = view === 'all' ? 'andere Geräte' : deviceLabel(view, sync.devices, null);
+  const sources = [...(ownShown ? [...store.activeRoots, ...extra] : []), ...(remote ? [`${sync.state().url} (${remoteLabel})`] : [])];
   local = buildSnapshot(entries, events, settings.range, Date.now(), sources, money().opts);
 }
 
@@ -724,6 +731,7 @@ function sanitize(p: Partial<Settings>): Partial<Settings> {
   }
   if (typeof p.analyzePrompts === 'boolean') out.analyzePrompts = p.analyzePrompts;
   if (typeof p.showRemote === 'boolean') out.showRemote = p.showRemote;
+  if (typeof p.deviceView === 'string' && /^[a-z0-9]{1,40}$/i.test(p.deviceView)) out.deviceView = p.deviceView;
   if (Array.isArray(p.accounts)) {
     const seen = new Set<string>();
     const accs: Account[] = [];

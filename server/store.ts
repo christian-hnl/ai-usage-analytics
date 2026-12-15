@@ -174,7 +174,7 @@ export class Store {
   setLimits(device: Device, list: SubscriptionLimits[]) {
     this.db.prepare('DELETE FROM limits WHERE device = ?').run(device.id);
     const ins = this.db.prepare('INSERT OR REPLACE INTO limits (device, account, data) VALUES (?, ?, ?)');
-    for (const l of list.slice(0, 12)) ins.run(device.id, l.account, JSON.stringify({ ...l, device: device.name }));
+    for (const l of list.slice(0, 12)) ins.run(device.id, l.account, JSON.stringify({ ...l, device: device.name, deviceId: device.id }));
   }
 
   limits(excludeDevice?: string): SubscriptionLimits[] {

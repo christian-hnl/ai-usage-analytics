@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { AppState } from '../../core/types';
 import { DEFAULT_SYNC_URL } from '../../core/types';
 import { relativeTime } from '../../core/format';
+import { DeviceSelect } from '../components/DeviceSelect';
 import { bridge, isWeb } from '../bridge';
 import { updateText } from '../components/Update';
 import { DevicesCard } from './Devices';
@@ -214,9 +215,15 @@ function SyncCard({ state }: { state: AppState }) {
             {sy.url} · {sy.error ? <span style={{ color: 'var(--warn)' }}>{sy.error}</span> : sy.lastSync ? `zuletzt ${relativeTime(sy.lastSync)}` : 'erster Abgleich läuft'}
             {sy.remoteEntries > 0 && <> · {sy.remoteEntries.toLocaleString('de-DE')} Einträge von anderen Geräten</>}
           </div>
-          <Row title="Andere Geräte einblenden" desc="Zeigt in Menüleiste, Statistik und Analyse die Summe aller Geräte.">
-            <Toggle label="Andere Geräte einblenden" checked={state.settings.showRemote} onChange={(v) => void bridge.setSettings({ showRemote: v })} />
+          <Row title="Angezeigte Geräte" desc="Alle Geräte zusammen oder nur ein Gerät. Gilt für Menüleiste, Statistik und Analyse und lässt sich auch oben in jeder Ansicht und im Menüleisten-Fenster umschalten.">
+            <DeviceSelect state={state} />
           </Row>
+          {(sy.devices?.length ?? 0) > 0 && (
+            <div className="small muted" style={{ marginBottom: 8 }}>
+              Auf dem Server: {sy.devices!.map((d) => `${d.name}${d.id === sy.deviceId ? ' (dieses Gerät)' : ''} · ${d.entries.toLocaleString('de-DE')} Einträge${d.lastTs ? `, zuletzt ${relativeTime(d.lastTs)}` : ''}`).join(' | ')}
+              {sy.devices!.length < 2 && <> · Damit Mac und PC zusammen erscheinen, auf dem anderen Gerät ebenfalls „Synchronisieren“ mit demselben Server einrichten.</>}
+            </div>
+          )}
           <button className="btn" disabled={busy} onClick={() => void save(false)}>Sync beenden</button>
         </>
       ) : !manual ? (
