@@ -144,6 +144,7 @@ function demoBridge(): TrackerApi {
       location.hash = 'dashboard';
     },
     hidePopover: async () => undefined,
+    fitPopover: async () => undefined,
     quit: async () => undefined,
     checkUpdate: async () => make(),
     installUpdate: async () => undefined,

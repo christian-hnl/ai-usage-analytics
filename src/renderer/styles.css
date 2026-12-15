@@ -157,7 +157,9 @@ table.list { width: 100%; border-collapse: collapse; }
   font-weight: 600; padding: 8px 12px; border-bottom: 1px solid var(--border);
 }
 .list td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; white-space: nowrap; }
-.list td.clip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+/* Projektspalte schluckt den Restplatz und kürzt mit „…“, statt die Tabelle breiter als die Karte zu machen
+   (sonst erscheint ein Querscroll-Balken, der unter Windows die letzte Zeile verdeckt). */
+.list td.clip { width: 100%; max-width: 0; min-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 .list tr:last-child td { border-bottom: 0; }
 .list tbody tr:hover td { background: var(--surface-2); }
 .list .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -256,7 +258,7 @@ html[data-platform='darwin'] .pop { background: color-mix(in srgb, var(--surface
 html[data-platform='win32'] .pop { border: 1px solid var(--border-strong); border-radius: 8px; }
 .pop-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
 .pop-head .title { font-weight: 600; display: flex; gap: 8px; align-items: center; }
-.pop-body { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 14px; flex: 1; overflow: auto; }
+.pop-body { position: relative; padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 14px; flex: 1; overflow: auto; }
 .pop-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .pop-hero .big { font-size: 32px; }
 .pop-section { background: var(--surface-2); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }

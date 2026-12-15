@@ -152,6 +152,7 @@ export function webBridge(): TrackerApi {
     runReview: async () => make(),
     openDashboard: async () => undefined,
     hidePopover: async () => undefined,
+    fitPopover: async () => undefined,
     quit: async () => undefined,
     checkUpdate: async () => make(),
     installUpdate: async () => undefined,
